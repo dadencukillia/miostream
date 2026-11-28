@@ -19,7 +19,12 @@ describe("auth credentials routes", () => {
 
     const beforeValues = beforeAllReturning(async () => {
         const fastify = await fastifyInstance();
-        await wipeOAuthUsers();
+        try {
+          await wipeOAuthUsers();
+        } catch(e) {
+          fastify.close();
+          throw e;
+        }
         return { fastify };
     });
 
