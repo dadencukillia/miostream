@@ -16,11 +16,16 @@ let animeIndexLazy: Promise<HybridIndex<AnimeIndexEntry>>|null = null;
 export const meiliAnimeIndex = async () => {
   if (!animeIndexLazy) animeIndexLazy = envIndexGenerator<AnimeIndexEntry>("animes", "animeId").then(async ig => {
     ig.setLocales(["eng", "ukr", "jpn"]);
-    await ig.updateSettings({
+    const settings = await ig.updateSettings({
       searchableAttributes: ["titleUa", "titleEn", "titleOriginal"],
       filterableAttributes: ["available"]
     });
+    const task = await ig.tasks.waitForTask(settings.taskUid, { timeout: 0 });
+    if (task.status !== "succeeded") throw new Error(task.error?.message ?? task.status);
     return ig;
+  }).catch(error => {
+    animeIndexLazy = null;
+    throw error;
   });
   return animeIndexLazy;
 }

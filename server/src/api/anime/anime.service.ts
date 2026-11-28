@@ -290,7 +290,7 @@ export async function getAnimesBySearchQuery(db: Pool, searchQuery: string): Pro
     return (idsOrder.get(a.animeId) ?? 0) - (idsOrder.get(b.animeId) ?? 0);
   });
   
-  return sortedAnimes.map(a => toAnimeSearchModel(a));
+  return sortedAnimes.filter(anime => anime.available).map(a => toAnimeSearchModel(a));
 }
 
 

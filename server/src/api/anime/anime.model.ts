@@ -1,3 +1,4 @@
+import { toCoverUrl } from "@utils/coverUrl";
 import { generateTransformer } from "@lib/modelTransformer";
 import type {
 	AgeRestrictionType,
@@ -15,10 +16,6 @@ import {
 
 const includes = (values: readonly string[], value: string) =>
 	values.includes(value);
-
-const toCoverUrl = (_coverId: string | null): string => {
-	return "";
-};
 
 const toAgeRestriction = (value: string | null): AgeRestrictionType | null =>
 	value !== null && includes(MPAA_RATINGS, value)

@@ -1,5 +1,7 @@
 import { deleteHTTPOutbox, failedHTTPOutbox, getHTTPOutboxList, GetHTTPOutboxListRow } from "@sqlc/http_outbox_sql";
 import * as config from "@config";
+import { Meilisearch } from "meilisearch";
+import { ANIME_SYNC_LOCK } from "./animeSyncLock";
 import { Pool } from "pg"
 
 interface Logger {
@@ -8,29 +10,34 @@ interface Logger {
   error(msg: string): void,
 }
 
-function dispatchHttpOuboxUnit(unit: GetHTTPOutboxListRow) {
-  const url = new URL(unit.url);
-  let authorizationToken = "";
-  const hasBody = unit.method !== "GET" && unit.method !== "HEAD" && unit.body != null;
+const meili = new Meilisearch({ host: config.MEILI_HOST, apiKey: config.MEILI_MASTER_KEY });
 
-  switch (url.host) {
-  case config.MEILI_HOST:
-    authorizationToken = `Bearer ${config.MEILI_MASTER_KEY}`
-  }
+async function dispatchHttpOutboxUnit(unit: GetHTTPOutboxListRow) {
+  const url = new URL(unit.url);
+  const isMeili = url.host === config.MEILI_HOST;
+  const hasBody = unit.method !== "GET" && unit.method !== "HEAD" && unit.body != null;
 
   const headers: Record<string, string> = {};
   if (unit.contentType) {
     headers["Content-Type"] = unit.contentType;
   }
-  if (authorizationToken) {
-    headers["Authorization"] = authorizationToken;
+  if (isMeili) {
+    headers["Authorization"] = `Bearer ${config.MEILI_MASTER_KEY}`;
   }
 
-  return fetch(url, {
+  const response = await fetch(url, {
     method: unit.method,
     headers: headers,
     body: hasBody ? unit.body : undefined
-  })
+  });
+  if (!response.ok || !isMeili || ["GET", "HEAD"].includes(unit.method)) return response.ok;
+
+  const body = await response.json();
+  if (!body || typeof body !== "object" || !("taskUid" in body)) return false;
+  const { taskUid } = body;
+  if (typeof taskUid !== "number" || !Number.isSafeInteger(taskUid) || taskUid < 0) return false;
+  const task = await meili.tasks.waitForTask(taskUid, { timeout: 0 });
+  return task.status === "succeeded";
 }
 
 export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => async () => {
@@ -42,11 +49,16 @@ export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => asyn
     try {
       await con.query("BEGIN;");
 
+      const lock = await con.query("SELECT pg_try_advisory_xact_lock_shared($1) AS acquired", [ANIME_SYNC_LOCK]);
+      if (!lock.rows[0].acquired) {
+        await con.query("ROLLBACK");
+        return;
+      }
+
       const list = await getHTTPOutboxList(con);
 
       const results = await Promise.all(
-        list.map(e => dispatchHttpOuboxUnit(e)
-          .then(r => r.ok)
+        list.map(e => dispatchHttpOutboxUnit(e)
           .catch((e) => {
             log.error(e);
             return false;

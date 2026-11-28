@@ -174,7 +174,7 @@ export const failedHTTPOutboxQuery = `-- name: FailedHTTPOutbox :one
 UPDATE outbox.http_outbox
 SET
   attempts = attempts + 1,
-  next_attempt_at = now() + ($1::integer || ' milliseconds')::interval
+  next_attempt_at = clock_timestamp() + ($1::integer || ' milliseconds')::interval
 WHERE outbox_id = $2::BIGINT
 RETURNING outbox_id, url, method, content_type, body, attempts, next_attempt_at, created_at, outbox_group`;
 

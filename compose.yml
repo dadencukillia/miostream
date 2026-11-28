@@ -35,6 +35,7 @@ services:
       REDIS_HOST: redis:6379
       RUSTFS_HOST: rustfs:9000
       MEILI_HOST: meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
     depends_on:
       - postgresql
       - redis

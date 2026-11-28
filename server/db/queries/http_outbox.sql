@@ -53,7 +53,7 @@ RETURNING *;
 UPDATE outbox.http_outbox
 SET
   attempts = attempts + 1,
-  next_attempt_at = now() + (@next_try_ms::integer || ' milliseconds')::interval
+  next_attempt_at = clock_timestamp() + (@next_try_ms::integer || ' milliseconds')::interval
 WHERE outbox_id = @outbox_id::BIGINT
 RETURNING *;
 

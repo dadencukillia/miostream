@@ -50,7 +50,7 @@ const webServerModules = {
   } as FastifyWebServerModule,
   cronjobOutbox: {
     endpoint: "/",
-    connections: [],
+    connections: [PostgresConnection],
     plugin: outboxPlugin,
   } as FastifyWebServerModule,
 } as const;
