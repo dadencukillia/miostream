@@ -151,7 +151,7 @@ export const getUserForLogin = async (
 
     const { passwordHash, ...userFields } = user;
     return {
-        user: userTransformStreak(userFields),
+        user: userTransformAvatarUrl(userTransformStreak(userFields)),
         passwordHash,
     };
 };
