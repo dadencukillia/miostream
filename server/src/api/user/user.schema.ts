@@ -6,7 +6,7 @@ import {
     DateTimeType,
     BigIntIdResponseType
 } from "@utils/types";
-import { ErrorResponse } from "@utils/errorsCollection";
+import { ErrorResponse } from "@lib/errorsCollection";
 
 // Tags
 export const TAG_USER = "User";
@@ -408,19 +408,6 @@ export const UpdateUserCustomizationSchema = {
     body: UpdateUserCustomizationRequestPayload,
     response: {
         200: UserResponse,
-        400: ErrorResponse,
-        404: ErrorResponse,
-        500: ErrorResponse,
-    },
-} as const;
-
-export const UpdateUserPasswordSchema = {
-    tags: [TAG_USER],
-    summary: "Change account password",
-    description: "Changes password for the authenticated user.",
-    body: UpdateUserPasswordRequestPayload,
-    response: {
-        204: Type.Null({ description: "Password changed successfully" }),
         400: ErrorResponse,
         404: ErrorResponse,
         500: ErrorResponse,

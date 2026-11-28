@@ -1,8 +1,8 @@
 import type { Static } from "typebox";
 import type * as userSchema from "./user.schema";
-import type { TransformedType } from "@utils/modelTransformer";
+import type { TransformedType } from "@lib/modelTransformer";
 import type { userTransformPublic } from "./user.model";
-import { ErrorResponse } from "@utils/errorsCollection";
+import { ErrorResponse } from "@lib/errorsCollection";
 
 // Enums
 export type UserRoleType = (typeof userSchema.USER_ROLE)[number];
@@ -42,7 +42,6 @@ export type UpdateUserProfileReturnType = UserResponseType | ErrorResponseType;
 export type UpdateUserAvatarReturnType = UserResponseType | ErrorResponseType;
 export type DeleteUserAvatarReturnType = null | ErrorResponseType;
 export type UpdateUserCustomizationReturnType = UserResponseType | ErrorResponseType;
-export type UpdateUserPasswordReturnType = null | ErrorResponseType;
 export type UpdateUserStatusReturnType = UserResponseType | ErrorResponseType;
 export type UpdateUserRoleReturnType = UserResponseType | ErrorResponseType;
 export type DeleteUserReturnType = null | ErrorResponseType;
