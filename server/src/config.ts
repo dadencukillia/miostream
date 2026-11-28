@@ -36,6 +36,7 @@ export const DB_URL = `postgresql://postgres:${DB_PASS}@${POSTGRES_HOST}/${DB_NA
 export const RUSTFS_ACCESS_KEY = readSecret("RUSTFS_ACCESS_KEY", "RUSTFS_ACCESS_KEY_FILE", "");
 export const RUSTFS_SECRET_KEY = readSecret("RUSTFS_SECRET_KEY", "RUSTFS_SECRET_KEY_FILE", "");
 export const MEILI_MASTER_KEY = process.env.MEILI_MASTER_KEY ?? "";
+export const CHALLENGE_HMAC_SECRET = Uint8Array.fromHex(require(readSecret("CHALLENGE_HMAC_SECRET", "CHALLENGE_HMAC_SECRET_FILE", "")));
 
 // Authentication
 

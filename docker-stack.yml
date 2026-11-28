@@ -44,6 +44,7 @@ services:
       EMBEDDER_URL: ${EMBEDDER_URL}
       EMBEDDER_API_KEY_FILE: /run/secrets/embedder_api_key
       EMBEDDER_MODEL: ${EMBEDDER_MODEL}
+      CHALLENGE_HMAC_SECRET_FILE: /run/secrets/challenge_hmac_secret
       POSTGRES_HOST: postgresql:5432
       REDIS_HOST: redis:6379
       RUSTFS_HOST: rustfs:9000
@@ -67,6 +68,7 @@ services:
       - oauth_state_hmac_secret
       - oauth_client_secret
       - embedder_api_key
+      - challenge_hmac_secret
     deploy:
       restart_policy:
         condition: any
@@ -271,4 +273,5 @@ secrets:
   oauth_client_secret:
     external: true
   embedder_api_key:
+  challenge_hmac_secret:
     external: true
