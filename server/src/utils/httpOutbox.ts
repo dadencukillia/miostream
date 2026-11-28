@@ -4,6 +4,8 @@ import { Meilisearch } from "meilisearch";
 import { ANIME_SYNC_LOCK } from "./animeSyncLock";
 import { Pool } from "pg"
 
+const MAX_TASK_RETRY_TIME_MS = 5 * 60 * 1_000; // 5 minutes
+
 interface Logger {
   info(msg: string): void,
   warn(msg: string): void,
@@ -12,31 +14,31 @@ interface Logger {
 
 const meili = new Meilisearch({ host: config.MEILI_HOST, apiKey: config.MEILI_MASTER_KEY });
 
-async function dispatchHttpOutboxUnit(unit: GetHTTPOutboxListRow) {
-  const url = new URL(unit.url);
+async function dispatchHttpOutboxUnit(httpTask: GetHTTPOutboxListRow): Promise<boolean> {
+  const url = new URL(httpTask.url);
   const isMeili = url.host === config.MEILI_HOST;
-  const hasBody = unit.method !== "GET" && unit.method !== "HEAD" && unit.body != null;
+  const hasBody = httpTask.method !== "GET" && httpTask.method !== "HEAD" && httpTask.body != null;
 
   const headers: Record<string, string> = {};
-  if (unit.contentType) {
-    headers["Content-Type"] = unit.contentType;
+  if (httpTask.contentType) {
+    headers["Content-Type"] = httpTask.contentType;
   }
   if (isMeili) {
     headers["Authorization"] = `Bearer ${config.MEILI_MASTER_KEY}`;
   }
 
   const response = await fetch(url, {
-    method: unit.method,
+    method: httpTask.method,
     headers: headers,
-    body: hasBody ? unit.body : undefined
+    body: hasBody ? httpTask.body : undefined
   });
-  if (!response.ok || !isMeili || ["GET", "HEAD"].includes(unit.method)) return response.ok;
+  if (!response.ok || !isMeili || ["GET", "HEAD"].includes(httpTask.method)) return response.ok;
 
   const body = await response.json();
   if (!body || typeof body !== "object" || !("taskUid" in body)) return false;
   const { taskUid } = body;
   if (typeof taskUid !== "number" || !Number.isSafeInteger(taskUid) || taskUid < 0) return false;
-  const task = await meili.tasks.waitForTask(taskUid, { timeout: 0 });
+  const task = await meili.tasks.waitForTask(taskUid, { timeout: 3 * 60 * 1_000 }); // 3 minutes
   return task.status === "succeeded";
 }
 
@@ -55,10 +57,10 @@ export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => asyn
         return;
       }
 
-      const list = await getHTTPOutboxList(con);
+      const outboxTasksList = await getHTTPOutboxList(con);
 
-      const results = await Promise.all(
-        list.map(e => dispatchHttpOutboxUnit(e)
+      const tasksExecutionResults = await Promise.all(
+        outboxTasksList.map(e => dispatchHttpOutboxUnit(e)
           .catch((e) => {
             log.error(e);
             return false;
@@ -66,21 +68,21 @@ export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => asyn
         )
       );
 
-      for (let resultIndex = 0; resultIndex < list.length; resultIndex++) {
-        const unit = list[resultIndex];
-        const result = results[resultIndex];
-        if (!unit || result === undefined) continue;
+      for (let taskResultIndex = 0; taskResultIndex < outboxTasksList.length; taskResultIndex++) {
+        const outboxTask = outboxTasksList[taskResultIndex];
+        const outboxTaskResult = tasksExecutionResults[taskResultIndex];
+        if (!outboxTask || outboxTaskResult === undefined) continue;
 
         try {
-          if (result) {
-            await deleteHTTPOutbox(con, { outboxId: unit.outboxId });
-          } else if (unit.attempts > 100) {
-            await deleteHTTPOutbox(con, { outboxId: unit.outboxId });
-            log.warn(`removed outbox ${ unit.outboxId } due to tries exceed`);
+          if (outboxTaskResult) {
+            await deleteHTTPOutbox(con, { outboxId: outboxTask.outboxId });
+          } else if (outboxTask.attempts > 100) {
+            await deleteHTTPOutbox(con, { outboxId: outboxTask.outboxId });
+            log.warn(`removed outbox ${ outboxTask.outboxId } due to tries exceed`);
           } else {
             await failedHTTPOutbox(con, {
-              outboxId: unit.outboxId,
-              nextTryMs: Math.floor(30_000)
+              outboxId: outboxTask.outboxId,
+              nextTryMs: Math.floor(Math.min(MAX_TASK_RETRY_TIME_MS, Math.pow(2, outboxTask.attempts) * 1_000))
             });
           }
         } catch(e) {
