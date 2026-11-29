@@ -448,7 +448,7 @@ async function repoUpdateAnime(
 			titleOriginal: merged.titleOriginal ?? existing.titleOriginal,
 			animeDescription: merged.animeDescription ?? existing.animeDescription,
 			nullFields,
-			coverId: merged.coverId ?? null,
+			coverId: patch.coverId ?? null,
 			productionStudio: merged.productionStudio ?? existing.productionStudio,
 			malId: patch.malId === undefined || patch.malId === null ? null : String(patch.malId),
 			anilistId: patch.anilistId === undefined || patch.anilistId === null ? null : String(patch.anilistId),

@@ -133,7 +133,7 @@ const genresSchema = Type.Array(StringEnum(GENRES), {
 
 export const AnimeResponse = Type.Object(
 	{
-	ok: Type.Literal(true, { description: "Indicates a successful operation" }),
+		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
 		slug: Type.String({ description: "URL-friendly unique anime slug" }),
 		titleUa: Type.String({ description: "Anime title in Ukrainian" }),
@@ -160,6 +160,7 @@ export const AnimeResponse = Type.Object(
 		description: "Anime catalog entry",
 		examples: [
 			{
+				ok: true,
 				animeId: "018f23ab-1234-7123-8123-123456789abc",
 				slug: "sample-anime",
 				titleUa: "Назва",
@@ -184,6 +185,11 @@ export const AnimeResponse = Type.Object(
 		],
 	},
 );
+
+const AnimeEntry = Type.Omit(AnimeResponse, ["ok"], {
+	additionalProperties: false,
+	description: "Anime catalog entry",
+});
 
 export const OkResponse = Type.Object({
 	ok: Type.Literal(true),
@@ -338,8 +344,8 @@ export const PaginationResponse = Type.Object(
 
 export const AnimeListResponse = Type.Object(
 	{
-	ok: Type.Literal(true, { description: "Indicates a successful operation" }),
-		items: Type.Array(AnimeResponse, { description: "List of anime entries" }),
+		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
+		items: Type.Array(AnimeEntry, { description: "List of anime entries" }),
 		pagination: PaginationResponse,
 	},
 	{
@@ -347,6 +353,7 @@ export const AnimeListResponse = Type.Object(
 		description: "Paginated anime list response",
 		examples: [
 			{
+				ok: true,
 				items: [],
 				pagination: { page: 1, limit: 20, total: 0, total_pages: 0 },
 			},

@@ -1,17 +1,16 @@
 import { DeleteObjectCommand, GetObjectCommand, NoSuchKey, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 
 const BUCKET_NAME = "anime-covers";
+const coverKey = (animeId: string) => `${animeId.trim().toLowerCase()}.webp`;
 
 export async function setAnimeCoverById(
   s3: S3Client,
   animeId: string,
   content: Buffer,
 ) {
-  const coverFile = `${animeId.trim()}.webp`;
-
   await s3.send(new PutObjectCommand({
     Bucket: BUCKET_NAME,
-    Key: coverFile,
+    Key: coverKey(animeId),
     ACL: "public-read",
     ContentType: "image/webp",
     Body: content
@@ -22,12 +21,10 @@ export async function getAnimeCoverById(
   s3: S3Client,
   animeId: string,
 ): Promise<{ body: Uint8Array; etag: string | null } | null> {
-  const coverFile = `${animeId.trim()}.webp`;
-
   try {
     const object = await s3.send(new GetObjectCommand({
       Bucket: BUCKET_NAME,
-      Key: coverFile,
+      Key: coverKey(animeId),
     }));
 
     if (!object.Body) throw Error("No body in S3 response");
@@ -49,10 +46,8 @@ export async function removeAnimeCoverById(
   s3: S3Client,
   animeId: string,
 ) {
-  const coverFile = `${animeId.trim()}.webp`;
-
   await s3.send(new DeleteObjectCommand({
     Bucket: BUCKET_NAME,
-    Key: coverFile,
+    Key: coverKey(animeId),
   }));
 }
