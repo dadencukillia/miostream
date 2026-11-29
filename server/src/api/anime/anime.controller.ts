@@ -228,9 +228,14 @@ export const searchAnimes = async (
     throw AnimeErrors.error("anime-invalid")
       .withMessage("query is not correct");
   }
-
-  return reply.send(await animeService.getAnimesBySearchQuery(
+  
+  const hitItems = await animeService.getAnimesBySearchQuery(
     request.server.pg,
     query
-  ));
+  );
+
+  return reply.send({
+    ok: true,
+    items: hitItems
+  });
 }

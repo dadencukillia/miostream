@@ -7,7 +7,7 @@ import type {
 	CreateAnimeRequestPayloadType,
 	GenreType,
 	UpdateAnimeRequestPayloadType,
-    AnimeSearchResponseType,
+  AnimeSearchResponseItemType,
 } from "./anime.dto";
 import { AnimeErrors } from "./anime.errors";
 import { toAnimeModel, toAnimeSearchModel, toCoverUrl } from "./anime.model";
@@ -286,7 +286,7 @@ export async function getAnimesWithMaxEpisodes(db: Pool) {
 		.catch(handleDbError);
 }
 
-export async function getAnimesBySearchQuery(db: Pool, searchQuery: string): Promise<AnimeSearchResponseType> {
+export async function getAnimesBySearchQuery(db: Pool, searchQuery: string): Promise<AnimeSearchResponseItemType[]> {
   let idsList: string[] = [];
   try {
     idsList = await animeSearchQuery(searchQuery);

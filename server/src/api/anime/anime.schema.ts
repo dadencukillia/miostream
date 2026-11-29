@@ -191,8 +191,7 @@ const AnimeEntry = Type.Omit(AnimeResponse, ["ok"], {
 	description: "Anime catalog entry",
 });
 
-export const AnimeSearchResponse = Type.Array(Type.Object(
-	{
+export const AnimeSearchResponseItem = Type.Object({
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
 		slug: Type.String({ description: "URL-friendly unique anime slug" }),
 		titleUa: Type.String({ description: "Anime title in Ukrainian" }),
@@ -203,9 +202,12 @@ export const AnimeSearchResponse = Type.Array(Type.Object(
 		ageRestriction: Nullable(StringEnum(MPAA_RATINGS, { description: "MPAA age rating" })),
 		animeStatus: Nullable(StringEnum(ANIME_STATUSES, { description: "Anime release status" })),
 		animeFormat: StringEnum(ANIME_FORMATS, { description: "Anime format" }),
-	},
-	{ additionalProperties: false },
-));
+	}, { additionalProperties: false });
+
+export const AnimeSearchResponse = Type.Object({
+  ok: Type.Literal(true),
+  items: Type.Array(AnimeSearchResponseItem)
+});
 
 export const OkResponse = Type.Object({
 	ok: Type.Literal(true),

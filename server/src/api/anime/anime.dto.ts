@@ -17,10 +17,12 @@ import type {
 	UpdateAnimeRequestPayload,
     AnimeSearchResponse,
     SearchQueryRequestParams,
+    AnimeSearchResponseItem,
 } from "./anime.schema";
 
 export type AnimeResponseType = Type.Static<typeof AnimeResponse>;
 export type AnimeType = Omit<AnimeResponseType, "ok">;
+export type AnimeSearchResponseItemType = Type.Static<typeof AnimeSearchResponseItem>;
 export type AnimeSearchResponseType = Type.Static<typeof AnimeSearchResponse>;
 export type CreateAnimeRequestPayloadType = Type.Static<typeof CreateAnimeRequestPayload>;
 export type UpdateAnimeRequestPayloadType = Type.Static<typeof UpdateAnimeRequestPayload>;
