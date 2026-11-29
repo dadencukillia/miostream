@@ -1,4 +1,5 @@
-import { generateTransformer } from "@utils/modelTransformer";
+import { toCoverUrl } from "@utils/coverUrl";
+import { generateTransformer } from "@lib/modelTransformer";
 import type { LIST_UNIT_STATUSES } from "./list.schema";
 
 export type ListUnitStatus = (typeof LIST_UNIT_STATUSES)[number];
@@ -16,11 +17,6 @@ function toDateString(value: Date): string {
 	const day = String(value.getDate()).padStart(2, "0");
 	return `${value.getFullYear()}-${month}-${day}`;
 }
-
-const toCoverUrl = (_coverId: string | null): string => {
-	// Cover URL resolution is not available yet.
-	return "";
-};
 
 export type ListUnitTransformInput = {
 	startedWatching: Date;

@@ -21,6 +21,8 @@ const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts:
   fastify.get("/stats/studios-above-average", { schema: schemas.StudiosAboveAverageSchema }, controllers.studiosAboveAverage);
   fastify.get("/stats/above-average-episodes", { schema: schemas.AboveAverageEpisodesSchema }, controllers.aboveAverageEpisodes);
   fastify.get("/stats/max-episodes", { schema: schemas.MaxEpisodesSchema }, controllers.maxEpisodes);
+
+  fastify.get("/search/:query", { schema: schemas.AnimeSearchSchema }, controllers.searchAnimes);
 };
 
 export default modulePlugin;

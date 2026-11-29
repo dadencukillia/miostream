@@ -1,5 +1,5 @@
 import { getTodayUtcMsInTimezone } from "@utils/timezones";
-import { generateTransformer } from "@utils/modelTransformer";
+import { generateTransformer } from "@lib/modelTransformer";
 import { MS_PER_DAY, parseCalendarDateToUtcMs } from "@utils/time";
 import { Plain } from "@utils/types";
 
@@ -70,4 +70,21 @@ export interface UserTransformOldAvatarOutput { }
 export const userTransformOldAvatar = generateTransformer({
     delete: ["oldAvatarId"],
     map: (_row: Plain<UserTransformOldAvatarInput>): Plain<UserTransformOldAvatarOutput> => ({}),
+});
+
+// Avatar URL Transformation
+
+export interface UserTransformAvatarUrlInput {
+    avatarId: string | null;
+}
+
+export interface UserTransformAvatarUrlOutput {
+    avatarUrl: string | null;
+}
+
+export const userTransformAvatarUrl = generateTransformer({
+    delete: ["avatarId"],
+    map: (user: Plain<UserTransformAvatarUrlInput>): Plain<UserTransformAvatarUrlOutput> => ({
+        avatarUrl: user.avatarId ? `/cdn/avatar/${user.avatarId}.webp` : null,
+    }),
 });
