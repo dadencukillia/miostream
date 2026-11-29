@@ -116,6 +116,7 @@ export default function GenreBadgesLine({ genres, limit }: {
     )) }
     { displayingCount === genres.length ? (<></>) : (
       <Badge
+        render={ <button type="button" /> }
         className="cursor-pointer"
         variant="outline"
         onClick={ unfoldBadges }

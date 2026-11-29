@@ -1,6 +1,6 @@
 import { Button } from "@ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ui/tabs";
-import { useEffect, useRef, type EventHandler } from "react";
+import { useEffect, useRef } from "react";
 import type React from "react";
 
 export interface Episode {
@@ -22,7 +22,7 @@ type EpisodesTree = {
 };
 
 function buildEpisodesTree(episodes: Episode[]): EpisodesTree {
-  let tree: EpisodesTree = { dub: {}, sub: {} };
+  const tree: EpisodesTree = { dub: Object.create(null), sub: Object.create(null) };
 
   for (const episode of episodes) {
     const entry = {
@@ -77,18 +77,24 @@ export default function EpisodesList({ episodes, children }: {
 function TeamsList({ teams }: {
   teams: Record<string, { episodeName: string, sourceUrl: string }[]>,
 }) {
-  let tabsListRef = useRef<null|HTMLDivElement>(null);
+  const tabsListRef = useRef<null|HTMLDivElement>(null);
   const tabs = Object.keys(teams);
-  const wheelHandler = (e: WheelEvent) => {
-    if (!tabsListRef.current) return;
-
-    e.preventDefault();
-    if (e.deltaY !== 0) tabsListRef.current.scrollLeft += e.deltaY;
-  };
 
   useEffect(() => {
-    if (!tabsListRef.current) return;
-    tabsListRef.current.addEventListener("wheel", wheelHandler);
+    const tabsList = tabsListRef.current;
+    if (!tabsList) return;
+
+    const wheelHandler = (e: WheelEvent) => {
+      if (!e.cancelable || e.ctrlKey) return;
+
+      const delta = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const scrollLeft = tabsList.scrollLeft;
+      tabsList.scrollLeft += delta;
+      if (tabsList.scrollLeft !== scrollLeft) e.preventDefault();
+    };
+
+    tabsList.addEventListener("wheel", wheelHandler, { passive: false });
+    return () => tabsList.removeEventListener("wheel", wheelHandler);
   }, []);
 
   return (
