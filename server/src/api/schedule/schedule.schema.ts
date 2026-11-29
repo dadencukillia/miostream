@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { DateTimeType, Nullable, StringEnum, UuidType } from "@utils/types";
-import { ErrorResponse } from "@utils/errorsCollection";
+import { ErrorResponse } from "@lib/errorsCollection";
 import {
     ANIME_FORMATS,
     ANIME_STATUSES,
