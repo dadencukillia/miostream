@@ -19,6 +19,7 @@ const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts:
     // Authenticated user routes
     fastify.get("/me", { schema: schemas.GetMeUserSchema, preHandler: requireAuth }, controllers.getMe);
     fastify.patch("/profile", { schema: schemas.UpdateUserProfileSchema, preHandler: requireAuth }, controllers.updateUserProfile);
+    fastify.post("/streak", { schema: schemas.CreditUserStreakSchema, preHandler: requireAuth }, controllers.creditUserStreak);
     fastify.put("/avatar", { schema: schemas.UpdateUserAvatarSchema, preHandler: requireAuth }, controllers.updateUserAvatar);
     fastify.delete("/avatar", { schema: schemas.DeleteUserAvatarSchema, preHandler: requireAuth }, controllers.deleteUserAvatar);
     fastify.patch("/customization", { schema: schemas.UpdateUserCustomizationSchema, preHandler: requireAuth }, controllers.updateUserCustomization);

@@ -5,6 +5,8 @@ import { UserErrors } from "../user.errors";
 import type * as dto from "../user.dto";
 import { hashPassword, verifyPassword } from "@utils/password";
 import { generateNickname } from "@utils/nickname";
+import { MS_PER_DAY, parseCalendarDateToUtcMs } from "@utils/time";
+import { getTodayUtcMsInTimezone } from "@utils/timezones";
 import {
     userTransformAvatarUrl,
     userTransformPublic,
@@ -23,6 +25,11 @@ const sanitizeFullName = (rawName?: string): string => {
         .slice(0, 100);
 
     return cleaned.length >= 2 ? cleaned : "User";
+};
+
+const toLocalCalendarDate = (utcMs: number): Date => {
+    const date = new Date(utcMs);
+    return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 };
 
 export const createUser = async (client: Pool, data: dto.CreateUserRequestPayloadType): Promise<dto.UserType> => {
@@ -239,6 +246,61 @@ export const updateUserProfile = async (
 
     if (!user) throw UserErrors.error("user-not-found");
     return userTransformAvatarUrl(userTransformStreak(user));
+};
+
+export const creditUserStreak = async (client: Pool, userId: string): Promise<dto.UserType> => {
+    let user;
+    try {
+        user = await usersSqlc.getUserById(client, { userId });
+    } catch (e: any) {
+        if (e?.code === "22P02") {
+            throw UserErrors.error("user-db-invalid-error").withDetails(e);
+        }
+        throw UserErrors.error("user-db-error").withDetails(e);
+    }
+
+    if (!user) throw UserErrors.error("user-not-found");
+
+    const todayUtcMs = getTodayUtcMsInTimezone(user.timezone);
+    const lastWatchUtcMs = user.lastWatchDate ? parseCalendarDateToUtcMs(user.lastWatchDate) : null;
+    const streakStartUtcMs = user.streakStartDate ? parseCalendarDateToUtcMs(user.streakStartDate) : null;
+    const daysSinceLastWatch = lastWatchUtcMs === null
+        ? null
+        : Math.round((todayUtcMs - lastWatchUtcMs) / MS_PER_DAY);
+
+    if (daysSinceLastWatch !== null && daysSinceLastWatch < 0) {
+        return userTransformAvatarUrl(userTransformStreak(user));
+    }
+    if (daysSinceLastWatch === 0 && streakStartUtcMs !== null) {
+        return userTransformAvatarUrl(userTransformStreak(user));
+    }
+
+    const nextStartUtcMs = daysSinceLastWatch === 1
+        ? streakStartUtcMs ?? lastWatchUtcMs ?? todayUtcMs
+        : todayUtcMs;
+    const nextStreak = Math.max(
+        1,
+        Math.round((todayUtcMs - nextStartUtcMs) / MS_PER_DAY) + 1
+    );
+    const nextMaxStreak = Math.max(user.maxStreak, nextStreak);
+
+    let updated;
+    try {
+        updated = await usersSqlc.updateUserStreak(client, {
+            userId,
+            maxStreak: nextMaxStreak,
+            streakStartDate: toLocalCalendarDate(nextStartUtcMs),
+            lastWatchDate: toLocalCalendarDate(todayUtcMs),
+        });
+    } catch (e: any) {
+        if (DB_INVALID_INPUT_CODES.includes(e?.code)) {
+            throw UserErrors.error("user-db-invalid-error").withDetails(e);
+        }
+        throw UserErrors.error("user-db-error").withDetails(e);
+    }
+
+    if (!updated) throw UserErrors.error("user-not-found");
+    return userTransformAvatarUrl(userTransformStreak(updated));
 };
 
 export const updateUserCustomization = async (

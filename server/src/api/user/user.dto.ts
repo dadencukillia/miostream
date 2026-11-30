@@ -39,6 +39,7 @@ export type CreateUserReturnType = UserResponseType | ErrorResponseType;
 export type GetUserReturnType = PublicUserResponseType | ErrorResponseType;
 export type GetMeUserReturnType = UserResponseType | ErrorResponseType;
 export type UpdateUserProfileReturnType = UserResponseType | ErrorResponseType;
+export type CreditUserStreakReturnType = UserResponseType | ErrorResponseType;
 export type UpdateUserAvatarReturnType = UserResponseType | ErrorResponseType;
 export type DeleteUserAvatarReturnType = null | ErrorResponseType;
 export type UpdateUserCustomizationReturnType = UserResponseType | ErrorResponseType;

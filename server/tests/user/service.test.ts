@@ -77,6 +77,22 @@ describe("user service", () => {
 		});
 	});
 
+	test("credit daily streak", async () => {
+		const first = await service.creditUserStreak(db, userId);
+		expect(first).toMatchObject({
+			userId,
+			streak: 1,
+			maxStreak: 1,
+		});
+
+		const second = await service.creditUserStreak(db, userId);
+		expect(second).toMatchObject({
+			userId,
+			streak: 1,
+			maxStreak: 1,
+		});
+	});
+
 	test("update password", async () => {
 		await service.updateUserPassword(db, userId, {
 			oldPassword: "password123",
