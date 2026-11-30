@@ -1,4 +1,3 @@
-import { toCoverUrl } from "@utils/coverUrl";
 import { generateTransformer } from "@lib/modelTransformer";
 import type {
 	AgeRestrictionType,
@@ -17,6 +16,11 @@ import {
 const includes = (values: readonly string[], value: string) =>
 	values.includes(value);
 
+export const toCoverUrl = (animeId: string): string => {
+	return `/cdn/anime/${animeId}.webp`;
+
+};
+
 const toAgeRestriction = (value: string | null): AgeRestrictionType | null =>
 	value !== null && includes(MPAA_RATINGS, value)
 		? (value as AgeRestrictionType)
@@ -30,11 +34,17 @@ const toAnimeStatus = (value: string | null): AnimeStatusType | null =>
 const toAnimeFormat = (value: string): AnimeFormatType =>
 	includes(ANIME_FORMATS, value) ? (value as AnimeFormatType) : "other";
 
+const toExternalId = (value: string | null): string | null =>
+	value === null ? null : value.trim() || null;
+
 const toGenres = (values: string[] | null): GenreType[] =>
 	(values ?? []).filter((value): value is GenreType => includes(GENRES, value));
 
 export type AnimeTransformInput = {
+	animeId: string;
 	coverId: string | null;
+	hikkaId: string | null;
+	imdbId: string | null;
 	malId: string | null;
 	anilistId: string | null;
 	ageRestriction: string | null;
@@ -44,9 +54,11 @@ export type AnimeTransformInput = {
 };
 
 export const toAnimeModel = generateTransformer({
-	delete: [],
+	delete: ["coverId"],
 	map: (row: AnimeTransformInput) => ({
-		coverUrl: toCoverUrl(row.coverId),
+		coverUrl: toCoverUrl(row.animeId),
+		hikkaId: toExternalId(row.hikkaId),
+		imdbId: toExternalId(row.imdbId),
 		malId: row.malId === null ? null : Number(row.malId),
 		anilistId: row.anilistId === null ? null : Number(row.anilistId),
 		ageRestriction: toAgeRestriction(row.ageRestriction),
@@ -78,7 +90,7 @@ export const toAnimeSearchModel = <T extends AnimeTransformSearchResultInput>(in
     titleUa: input.titleUa,
     titleEn: input.titleEn,
     titleOriginal: input.titleOriginal,
-    coverUrl: toCoverUrl(input.coverId),
+    coverUrl: input.coverId ? toCoverUrl(input.coverId) : "",
     yearReleased: input.yearReleased,
     ageRestriction: toAgeRestriction(input.ageRestriction),
     animeStatus: toAnimeStatus(input.animeStatus),

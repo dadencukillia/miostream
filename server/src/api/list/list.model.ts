@@ -1,6 +1,6 @@
-import { toCoverUrl } from "@utils/coverUrl";
 import { generateTransformer } from "@lib/modelTransformer";
 import type { LIST_UNIT_STATUSES } from "./list.schema";
+import { toCoverUrl } from "../anime/anime.model";
 
 export type ListUnitStatus = (typeof LIST_UNIT_STATUSES)[number];
 
@@ -37,7 +37,7 @@ export type ListUnitWithAnimeTransformInput = ListUnitTransformInput & {
 export const toListUnitWithAnimeModel = generateTransformer({
 	delete: ["coverId"],
 	map: (row: ListUnitWithAnimeTransformInput) => ({
-		coverUrl: toCoverUrl(row.coverId),
+		coverUrl: row.coverId ? toCoverUrl(row.coverId) : "",
 		startedWatching: toDateString(row.startedWatching),
 		listUnitStatus: row.listUnitStatus as ListUnitStatus,
 	}),

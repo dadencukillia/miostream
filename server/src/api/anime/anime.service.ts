@@ -1,16 +1,16 @@
 import type { Pool, PoolClient } from "pg";
 import type {
-	AnimeResponseType,
+	AnimeType,
 	AnimeListFilterType,
 	ListAnimesRequestQueriesType,
-	AnimeListResponseType,
+	AnimeListType,
 	CreateAnimeRequestPayloadType,
 	GenreType,
 	UpdateAnimeRequestPayloadType,
-    AnimeSearchResponseType,
+  AnimeSearchResponseItemType,
 } from "./anime.dto";
 import { AnimeErrors } from "./anime.errors";
-import { toAnimeModel, toAnimeSearchModel } from "./anime.model";
+import { toAnimeModel, toAnimeSearchModel, toCoverUrl } from "./anime.model";
 import {
 	countAnimes,
 	createAnime as createAnimeQuery,
@@ -31,6 +31,7 @@ import {
     GetAnimesByIdsRow,
 } from "@sqlc/animes_sql";
 import { addOutboxMeilisearchPutTask, animeSearchQuery } from "./meili.repo";
+
 function handleDbError(error: unknown): never {
 	const dbError = error as {
 		code?: string;
@@ -108,7 +109,7 @@ const NULLABLE_ANIME_FIELDS = {
 export async function listAnimes(
 	db: Pool,
 	query: ListAnimesRequestQueriesType,
-): Promise<AnimeListResponseType> {
+): Promise<AnimeListType> {
 	const page = query.page ?? 1;
 	const limit = query.limit ?? 20;
 	const filter: AnimeListFilterType = {
@@ -136,14 +137,14 @@ export async function listAnimes(
 	};
 }
 
-export async function getAnime(db: Pool, animeId: string): Promise<AnimeResponseType> {
+export async function getAnime(db: Pool, animeId: string): Promise<AnimeType> {
 	const anime = await repoGetAnimeById(db, animeId).catch(handleDbError);
 	if (!anime) throw AnimeErrors.error("anime-not-found");
 
 	return toAnimeModel(anime);
 }
 
-export async function getAnimeBySlug(db: Pool, slug: string): Promise<AnimeResponseType> {
+export async function getAnimeBySlug(db: Pool, slug: string): Promise<AnimeType> {
 	const anime = await repoGetAnimeBySlug(db, slug).catch(handleDbError);
 	if (!anime) throw AnimeErrors.error("anime-not-found");
 
@@ -153,7 +154,7 @@ export async function getAnimeBySlug(db: Pool, slug: string): Promise<AnimeRespo
 export async function createAnime(
 	db: Pool,
 	data: CreateAnimeRequestPayloadType,
-): Promise<AnimeResponseType> {
+): Promise<AnimeType> {
 	const anime = await repoCreateAnime(db, {
 		slug: data.slug,
 		titleUa: data.titleUa ?? "",
@@ -186,7 +187,7 @@ export async function updateAnime(
 	db: Pool,
 	animeId: string,
 	data: UpdateAnimeRequestPayloadType,
-): Promise<AnimeResponseType> {
+): Promise<AnimeType> {
 	const existing = await repoGetAnimeById(db, animeId)
 		.catch(handleDbError);
 	if (!existing) throw AnimeErrors.error("anime-not-found");
@@ -203,7 +204,6 @@ export async function updateAnime(
 		patch.animeDescription = data.animeDescription;
 	}
 
-	if (data.coverUrl !== undefined) patch.coverId = undefined;
 	if (data.productionStudio !== undefined) {
 		patch.productionStudio = data.productionStudio;
 	}
@@ -235,6 +235,18 @@ export async function updateAnime(
 	return toAnimeModel(anime);
 }
 
+export async function setAnimeCover(db: Pool, animeId: string): Promise<void> {
+	const updated = await repoUpdateAnime(db, animeId, { coverId: animeId })
+		.catch(handleDbError);
+	if (!updated) throw AnimeErrors.error("anime-not-found");
+}
+
+export async function deleteAnimeCover(db: Pool, animeId: string): Promise<void> {
+	const updated = await repoUpdateAnime(db, animeId, { coverId: null })
+		.catch(handleDbError);
+	if (!updated) throw AnimeErrors.error("anime-not-found");
+}
+
 export async function deleteAnime(db: Pool, animeId: string): Promise<void> {
 	const updated = await updateAnimeAvailableById(db, { animeId, available: false })
 		.catch(handleDbError);
@@ -262,10 +274,19 @@ export async function getAnimesAboveAverageEpisodes(db: Pool) {
 }
 
 export async function getAnimesWithMaxEpisodes(db: Pool) {
-	return getAvailableAnimesByCurrentYear(db).catch(handleDbError);
+	return getAvailableAnimesByCurrentYear(db)
+		.then((rows) => rows.map((row) => ({
+			animeId: row.animeId,
+			slug: row.slug,
+			titleUa: row.titleUa,
+			yearReleased: row.yearReleased,
+			episodesCount: row.episodesCount,
+			coverUrl: toCoverUrl(row.animeId),
+		})))
+		.catch(handleDbError);
 }
 
-export async function getAnimesBySearchQuery(db: Pool, searchQuery: string): Promise<AnimeSearchResponseType> {
+export async function getAnimesBySearchQuery(db: Pool, searchQuery: string): Promise<AnimeSearchResponseItemType[]> {
   let idsList: string[] = [];
   try {
     idsList = await animeSearchQuery(searchQuery);
@@ -424,56 +445,30 @@ async function repoUpdateAnime(
 	patch: UpdateAnimeRecord,
 ): Promise<AnimeRecord | null> {
 	return withTransaction(db, async (client) => {
-		const existing = await getAnimeById(client, { animeId });
-		if (!existing) return null;
-		const { genres, ...patchData } = patch;
-		const camelToSnake: Record<string, string> = {
-			titleUa: "title_ua",
-			titleEn: "title_en",
-			titleOriginal: "title_original",
-			animeDescription: "anime_description",
-			coverId: "cover_id",
-			productionStudio: "production_studio",
-			malId: "mal_id",
-			anilistId: "anilist_id",
-			hikkaId: "hikka_id",
-			imdbId: "imdb_id",
-			yearReleased: "year_released",
-			avgEpisodeDuration: "avg_episode_duration",
-			episodesCount: "episodes_count",
-			ageRestriction: "age_restriction",
-			animeStatus: "anime_status",
-			animeFormat: "anime_format",
-		};
-		const snakePatchData: Record<string, unknown> = {};
-		for (const [key, value] of Object.entries(patchData)) {
-			snakePatchData[camelToSnake[key] ?? key] = value;
-		}
-
-		const merged = { ...existing, ...patch };
+		const { genres } = patch;
 		const nullFields = Object.entries(NULLABLE_ANIME_FIELDS)
 			.filter(([key]) => patch[key as keyof UpdateAnimeRecord] === null)
 			.map(([, column]) => column);
 		const updated = await updateAnimeById(client, {
-			slug: merged.slug ?? existing.slug,
-			titleUa: merged.titleUa ?? existing.titleUa,
-			titleEn: merged.titleEn ?? existing.titleEn,
-			titleOriginal: merged.titleOriginal ?? existing.titleOriginal,
-			animeDescription: merged.animeDescription ?? existing.animeDescription,
+			slug: patch.slug ?? null,
+			titleUa: patch.titleUa ?? null,
+			titleEn: patch.titleEn ?? null,
+			titleOriginal: patch.titleOriginal ?? null,
+			animeDescription: patch.animeDescription ?? null,
 			nullFields,
 			coverId: patch.coverId ?? null,
-			productionStudio: merged.productionStudio ?? existing.productionStudio,
+			productionStudio: patch.productionStudio ?? null,
 			malId: patch.malId === undefined || patch.malId === null ? null : String(patch.malId),
 			anilistId: patch.anilistId === undefined || patch.anilistId === null ? null : String(patch.anilistId),
 			hikkaId: patch.hikkaId ?? null,
 			imdbId: patch.imdbId ?? null,
 			yearReleased: patch.yearReleased ?? null,
-			avgEpisodeDuration: merged.avgEpisodeDuration ?? existing.avgEpisodeDuration,
-			episodesCount: merged.episodesCount ?? existing.episodesCount,
+			avgEpisodeDuration: patch.avgEpisodeDuration ?? null,
+			episodesCount: patch.episodesCount ?? null,
 			ageRestriction: patch.ageRestriction ?? null,
 			animeStatus: patch.animeStatus ?? null,
-			animeFormat: merged.animeFormat ?? existing.animeFormat,
-			available: merged.available ?? existing.available,
+			animeFormat: patch.animeFormat ?? null,
+			available: patch.available ?? null,
 			animeId,
 		});
 		if (!updated) return null;

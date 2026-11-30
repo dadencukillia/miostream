@@ -797,8 +797,8 @@ WHERE "anime_id" = $20::uuid
 RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id`;
 
 export interface UpdateAnimeByIdArgs {
-    slug: string;
-    titleUa: string;
+    slug: string | null;
+    titleUa: string | null;
     titleEn: string | null;
     titleOriginal: string | null;
     animeDescription: string | null;
@@ -814,8 +814,8 @@ export interface UpdateAnimeByIdArgs {
     episodesCount: number | null;
     ageRestriction: string | null;
     animeStatus: string | null;
-    animeFormat: string;
-    available: boolean;
+    animeFormat: string | null;
+    available: boolean | null;
     animeId: string;
 }
 

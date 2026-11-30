@@ -4,7 +4,9 @@ import type {
 	ANIME_SORTS,
 	ANIME_STATUSES,
 	AnimeIdRequestParams,
+	AnimeIdRequestQueries,
 	AnimeIdOrSlugRequestParams,
+	AnimeCoverImagePayload,
 	AnimeListResponse,
 	AnimeResponse,
 	CreateAnimeRequestPayload,
@@ -15,17 +17,23 @@ import type {
 	UpdateAnimeRequestPayload,
     AnimeSearchResponse,
     SearchQueryRequestParams,
+    AnimeSearchResponseItem,
 } from "./anime.schema";
 
 export type AnimeResponseType = Type.Static<typeof AnimeResponse>;
+export type AnimeType = Omit<AnimeResponseType, "ok">;
+export type AnimeSearchResponseItemType = Type.Static<typeof AnimeSearchResponseItem>;
 export type AnimeSearchResponseType = Type.Static<typeof AnimeSearchResponse>;
 export type CreateAnimeRequestPayloadType = Type.Static<typeof CreateAnimeRequestPayload>;
 export type UpdateAnimeRequestPayloadType = Type.Static<typeof UpdateAnimeRequestPayload>;
 export type ListAnimesRequestQueriesType = Type.Static<typeof ListAnimesRequestQueries>;
 export type AnimeListResponseType = Type.Static<typeof AnimeListResponse>;
+export type AnimeListType = Omit<AnimeListResponseType, "ok">;
 export type PaginationResponseType = Type.Static<typeof PaginationResponse>;
 export type SearchQueryRequestParamsType = Type.Static<typeof SearchQueryRequestParams>;
 export type AnimeIdRequestParamsType = Type.Static<typeof AnimeIdRequestParams>;
+export type AnimeIdRequestQueriesType = Type.Static<typeof AnimeIdRequestQueries>;
+export type AnimeCoverImagePayloadType = Type.Static<typeof AnimeCoverImagePayload>;
 export type AnimeIdOrSlugRequestParamsType = Type.Static<typeof AnimeIdOrSlugRequestParams>;
 
 export type AnimeFormatType = (typeof ANIME_FORMATS)[number];

@@ -1,6 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import sharp from "sharp";
 import type {
 	AnimeIdRequestParamsType,
+	AnimeIdRequestQueriesType,
+	AnimeCoverImagePayloadType,
 	ListAnimesRequestQueriesType,
 	AnimeIdOrSlugRequestParamsType,
 	CreateAnimeRequestPayloadType,
@@ -11,6 +14,7 @@ import type {
 import * as animeService from "./anime.service";
 import { AnimeErrors } from "./anime.errors";
 import { normalizeUuid } from "@utils/uuid";
+import { removeAnimeCoverById, setAnimeCoverById } from "@/cdn/anime/anime.repo";
 
 const UUID_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -97,6 +101,57 @@ export const updateAnime = async (
 	return reply.status(200).send({ ok: true, ...anime });
 };
 
+export const putAnimeCover = async (
+	request: FastifyRequest<{
+		Querystring: AnimeIdRequestQueriesType;
+		Body: AnimeCoverImagePayloadType;
+	}>,
+	reply: FastifyReply,
+) => {
+	const { animeId } = request.query;
+
+	await animeService.getAnime(request.server.pg, animeId);
+
+	let webpImage: Buffer;
+	try {
+		webpImage = await sharp(Buffer.from(request.body, "base64"))
+			.webp()
+			.toBuffer();
+	} catch (e) {
+		request.log.error(e);
+		throw AnimeErrors.error("anime-invalid-image").withDetails(e);
+	}
+
+	try {
+		await setAnimeCoverById(request.server.s3, animeId, webpImage);
+	} catch (e) {
+		request.log.error(e);
+		throw AnimeErrors.error("anime-cover-storage-unreachable").withDetails(e);
+	}
+
+	await animeService.setAnimeCover(request.server.pg, animeId);
+	return reply.status(200).send({ ok: true });
+};
+
+export const deleteAnimeCover = async (
+	request: FastifyRequest<{ Querystring: AnimeIdRequestQueriesType }>,
+	reply: FastifyReply,
+) => {
+	const { animeId } = request.query;
+
+	await animeService.getAnime(request.server.pg, animeId);
+
+	try {
+		await removeAnimeCoverById(request.server.s3, animeId);
+	} catch (e) {
+		request.log.error(e);
+		throw AnimeErrors.error("anime-cover-storage-unreachable").withDetails(e);
+	}
+
+	await animeService.deleteAnimeCover(request.server.pg, animeId);
+	return reply.status(200).send({ ok: true });
+};
+
 export const deleteAnime = async (
 	request: FastifyRequest<{ Params: AnimeIdRequestParamsType }>,
 	reply: FastifyReply,
@@ -111,7 +166,7 @@ export const countByStatus = async (
 	reply: FastifyReply,
 ) => {
 	const result = await animeService.getAnimesCountByStatus(request.server.pg);
-	return reply.status(200).send(result);
+	return reply.status(200).send({ ok: true, items: result });
 };
 
 export const studioStats = async (
@@ -119,7 +174,7 @@ export const studioStats = async (
 	reply: FastifyReply,
 ) => {
 	const result = await animeService.getStudioStats(request.server.pg);
-	return reply.status(200).send(result);
+	return reply.status(200).send({ ok: true, items: result });
 };
 
 export const formatStats = async (
@@ -127,7 +182,7 @@ export const formatStats = async (
 	reply: FastifyReply,
 ) => {
 	const result = await animeService.getFormatStats(request.server.pg);
-	return reply.status(200).send(result);
+	return reply.status(200).send({ ok: true, items: result });
 };
 
 export const studiosAboveAverage = async (
@@ -135,7 +190,7 @@ export const studiosAboveAverage = async (
 	reply: FastifyReply,
 ) => {
 	const result = await animeService.getStudiosAboveAverage(request.server.pg);
-	return reply.status(200).send(result);
+	return reply.status(200).send({ ok: true, items: result });
 };
 
 export const aboveAverageEpisodes = async (
@@ -145,7 +200,7 @@ export const aboveAverageEpisodes = async (
 	const result = await animeService.getAnimesAboveAverageEpisodes(
 		request.server.pg,
 	);
-	return reply.status(200).send(result);
+	return reply.status(200).send({ ok: true, items: result });
 };
 
 export const maxEpisodes = async (
@@ -153,7 +208,7 @@ export const maxEpisodes = async (
 	reply: FastifyReply,
 ) => {
 	const result = await animeService.getAnimesWithMaxEpisodes(request.server.pg);
-	return reply.status(200).send(result);
+	return reply.status(200).send({ ok: true, items: result });
 };
 
 export const searchAnimes = async (
@@ -173,9 +228,14 @@ export const searchAnimes = async (
     throw AnimeErrors.error("anime-invalid")
       .withMessage("query is not correct");
   }
-
-  return reply.send(await animeService.getAnimesBySearchQuery(
+  
+  const hitItems = await animeService.getAnimesBySearchQuery(
     request.server.pg,
     query
-  ));
+  );
+
+  return reply.send({
+    ok: true,
+    items: hitItems
+  });
 }

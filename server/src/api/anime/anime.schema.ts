@@ -133,14 +133,14 @@ const genresSchema = Type.Array(StringEnum(GENRES), {
 
 export const AnimeResponse = Type.Object(
 	{
+		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
 		slug: Type.String({ description: "URL-friendly unique anime slug" }),
 		titleUa: Type.String({ description: "Anime title in Ukrainian" }),
 		titleEn: Type.String({ description: "Anime title in English" }),
 		titleOriginal: Type.String({ description: "Original anime title" }),
 		animeDescription: Type.String({ description: "Anime synopsis/description" }),
-		coverId: Type.Union([Type.String({ description: "ID of anime cover image" }), Type.Null()]),
-		coverUrl: Type.String({ description: "Reserved for cover delivery; currently always an empty string, even when a cover ID exists." }),
+		coverUrl: Type.String({ description: "URL to anime cover image" }),
 		productionStudio: Type.String({ description: "Production studio name" }),
 		malId: Nullable(Type.Integer({ description: "MyAnimeList ID" })),
 		anilistId: Nullable(Type.Integer({ description: "AniList ID" })),
@@ -160,6 +160,7 @@ export const AnimeResponse = Type.Object(
 		description: "Anime catalog entry",
 		examples: [
 			{
+				ok: true,
 				animeId: "018f23ab-1234-7123-8123-123456789abc",
 				slug: "sample-anime",
 				titleUa: "Назва",
@@ -185,8 +186,12 @@ export const AnimeResponse = Type.Object(
 	},
 );
 
-export const AnimeSearchResponse = Type.Array(Type.Object(
-	{
+const AnimeEntry = Type.Omit(AnimeResponse, ["ok"], {
+	additionalProperties: false,
+	description: "Anime catalog entry",
+});
+
+export const AnimeSearchResponseItem = Type.Object({
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
 		slug: Type.String({ description: "URL-friendly unique anime slug" }),
 		titleUa: Type.String({ description: "Anime title in Ukrainian" }),
@@ -197,60 +202,58 @@ export const AnimeSearchResponse = Type.Array(Type.Object(
 		ageRestriction: Nullable(StringEnum(MPAA_RATINGS, { description: "MPAA age rating" })),
 		animeStatus: Nullable(StringEnum(ANIME_STATUSES, { description: "Anime release status" })),
 		animeFormat: StringEnum(ANIME_FORMATS, { description: "Anime format" }),
-	},
-	{ additionalProperties: false },
-));
+	}, { additionalProperties: false });
+
+export const AnimeSearchResponse = Type.Object({
+  ok: Type.Literal(true),
+  items: Type.Array(AnimeSearchResponseItem)
+});
 
 export const OkResponse = Type.Object({
 	ok: Type.Literal(true),
 });
 
-export const AnimeResponseWithOk = Type.Object({
-	ok: Type.Literal(true),
-	...AnimeResponse.properties,
-}, { additionalProperties: false });
-
-export const StatusStatResponse = Type.Array(Type.Object({
+export const StatusStatResponse = Type.Object({ ok: Type.Literal(true, { description: "Indicates a successful operation" }), items: Type.Array(Type.Object({
 	animeStatus: Nullable(StringEnum(ANIME_STATUSES)),
 	total: Type.Integer({ minimum: 0 }),
-}, { additionalProperties: false }));
+}, { additionalProperties: false })) }, { additionalProperties: false });
 
-export const StudioStatResponse = Type.Array(Type.Object({
+export const StudioStatResponse = Type.Object({ ok: Type.Literal(true, { description: "Indicates a successful operation" }), items: Type.Array(Type.Object({
 	studio: Type.String(),
 	titlesCount: Type.Integer({ minimum: 0 }),
 	totalEpisodes: Type.Integer({ minimum: 0 }),
 	avgEpisodeDuration: Type.Number(),
-}, { additionalProperties: false }));
+}, { additionalProperties: false })) }, { additionalProperties: false });
 
-export const FormatStatResponse = Type.Array(Type.Object({
+export const FormatStatResponse = Type.Object({ ok: Type.Literal(true, { description: "Indicates a successful operation" }), items: Type.Array(Type.Object({
 	animeFormat: StringEnum(ANIME_FORMATS),
 	titlesCount: Type.Integer({ minimum: 0 }),
 	avgEpisodes: Type.Number(),
 	maxEpisodes: Type.Integer({ minimum: 0 }),
 	minEpisodes: Type.Integer({ minimum: 0 }),
-}, { additionalProperties: false }));
+}, { additionalProperties: false })) }, { additionalProperties: false });
 
-export const StudiosAboveAverageResponse = Type.Array(Type.Object({
+export const StudiosAboveAverageResponse = Type.Object({ ok: Type.Literal(true, { description: "Indicates a successful operation" }), items: Type.Array(Type.Object({
 	studio: Type.String(),
 	avgEpisodes: Type.Number(),
-}, { additionalProperties: false }));
+}, { additionalProperties: false })) }, { additionalProperties: false });
 
-export const OngoingAnimesResponse = Type.Array(Type.Object({
+export const OngoingAnimesResponse = Type.Object({ ok: Type.Literal(true, { description: "Indicates a successful operation" }), items: Type.Array(Type.Object({
 	animeId: Type.String({ format: "uuid" }),
 	slug: Type.String(),
 	titleUa: Type.String(),
 	titleEn: Type.String(),
 	episodesCount: Type.Integer({ minimum: 0 }),
-}, { additionalProperties: false }));
+}, { additionalProperties: false })) }, { additionalProperties: false });
 
-export const AvailableAnimesResponse = Type.Array(Type.Object({
+export const AvailableAnimesResponse = Type.Object({ ok: Type.Literal(true, { description: "Indicates a successful operation" }), items: Type.Array(Type.Object({
 	animeId: Type.String({ format: "uuid" }),
 	slug: Type.String(),
 	titleUa: Type.String(),
 	yearReleased: Nullable(Type.Integer()),
-	coverId: Nullable(Type.String()),
+	coverUrl: Type.String(),
 	episodesCount: Type.Integer({ minimum: 0 }),
-}, { additionalProperties: false }));
+}, { additionalProperties: false })) }, { additionalProperties: false });
 
 export const AnimeIdOrSlugRequestParams = Type.Object({
   identifier: Type.Union([
@@ -271,6 +274,17 @@ export const AnimeIdRequestParams = Type.Object({
   id: animeIdSchema,
 });
 
+export const AnimeIdRequestQueries = Type.Object({
+	animeId: animeIdSchema,
+}, {
+	additionalProperties: false,
+});
+
+export const AnimeCoverImagePayload = Type.String({
+	contentEncoding: "base64",
+	description: "Raw image bytes encoded as a base64 string. Converted to WebP without resizing.",
+});
+
 export const CreateAnimeRequestPayload = Type.Object(
 	{
 		slug: slugSchema,
@@ -278,7 +292,6 @@ export const CreateAnimeRequestPayload = Type.Object(
 		titleEn: Type.Optional(Type.String({ minLength: 1, description: "Anime title in English" })),
 		titleOriginal: Type.Optional(Type.String({ minLength: 1, description: "Original anime title" })),
 		animeDescription: Type.Optional(Type.String({ description: "Anime synopsis/description" })),
-		coverUrl: Type.Optional(Type.String({ description: "URL to anime cover image" })),
 		productionStudio: Type.Optional(Type.String({ description: "Production studio name" })),
 		malId: Type.Optional(Nullable(Type.Integer({ minimum: 1 }))),
 		anilistId: Type.Optional(Nullable(Type.Integer({ minimum: 1 }))),
@@ -357,7 +370,8 @@ export const PaginationResponse = Type.Object(
 
 export const AnimeListResponse = Type.Object(
 	{
-		items: Type.Array(AnimeResponse, { description: "List of anime entries" }),
+		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
+		items: Type.Array(AnimeEntry, { description: "List of anime entries" }),
 		pagination: PaginationResponse,
 	},
 	{
@@ -365,17 +379,13 @@ export const AnimeListResponse = Type.Object(
 		description: "Paginated anime list response",
 		examples: [
 			{
+				ok: true,
 				items: [],
 				pagination: { page: 1, limit: 20, total: 0, total_pages: 0 },
 			},
 		],
 	},
 );
-
-export const AnimeListResponseWithOk = Type.Object({
-	ok: Type.Literal(true),
-	...AnimeListResponse.properties,
-}, { additionalProperties: false });
 
 
 // Route schemas passed directly to Fastify.
@@ -386,7 +396,7 @@ export const ListAnimesSchema = {
 	description: "Returns a paginated list of animes with optional filtering and sorting.",
 	querystring: ListAnimesRequestQueries,
 	response: {
-		200: AnimeListResponseWithOk,
+		200: AnimeListResponse,
 		400: ErrorResponse,
 		500: ErrorResponse,
 	},
@@ -401,7 +411,7 @@ export const GetAnimeRouteSchema = {
     Type.String({ description: "Anime slug", examples: [ "jujutsu-kaisen-season-1-24242" ] })
   ]),
 	response: {
-		200: AnimeResponseWithOk,
+		200: AnimeResponse,
 		400: ErrorResponse,
 		404: ErrorResponse,
 		500: ErrorResponse,
@@ -414,7 +424,7 @@ export const CreateAnimeSchema = {
 	description: "Creates a new anime entry with the provided data.",
 	body: CreateAnimeRequestPayload,
 	response: {
-		201: AnimeResponseWithOk,
+		201: AnimeResponse,
 		400: ErrorResponse,
 		409: ErrorResponse,
 		500: ErrorResponse,
@@ -428,7 +438,7 @@ export const UpdateAnimeSchema = {
 	params: AnimeIdRequestParams,
 	body: UpdateAnimeRequestPayload,
 	response: {
-		200: AnimeResponseWithOk,
+		200: AnimeResponse,
 		400: ErrorResponse,
 		404: ErrorResponse,
 		409: ErrorResponse,
@@ -444,6 +454,32 @@ export const DeleteAnimeSchema = {
 	response: {
 		200: OkResponse,
 		400: ErrorResponse,
+		404: ErrorResponse,
+		500: ErrorResponse,
+	},
+} as const;
+
+export const PutAnimeCoverSchema = {
+	tags: ["Anime"],
+	summary: "Upload anime cover",
+	description: "Converts image bytes to WebP, stores it in S3 as {animeId}.webp and sets cover_id to the anime ID.",
+	querystring: AnimeIdRequestQueries,
+	body: AnimeCoverImagePayload,
+	response: {
+		200: OkResponse,
+		400: ErrorResponse,
+		404: ErrorResponse,
+		500: ErrorResponse,
+	},
+} as const;
+
+export const DeleteAnimeCoverSchema = {
+	tags: ["Anime"],
+	summary: "Delete anime cover",
+	description: "Removes the anime cover image from S3 and clears cover_id in the database.",
+	querystring: AnimeIdRequestQueries,
+	response: {
+		200: OkResponse,
 		404: ErrorResponse,
 		500: ErrorResponse,
 	},
