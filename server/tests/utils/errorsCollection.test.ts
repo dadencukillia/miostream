@@ -224,6 +224,25 @@ describe("Fastify error handler", () => {
     }
   });
 
+  test("formats rate-limit errors with a standardized body", async () => {
+    const app = Fastify();
+    new ErrorsCollection("users").setupErrorHandler(app);
+    app.get("/", () => {
+      throw Object.assign(new Error("rate limit exceeded, retry in 1 minute"), { statusCode: 429 });
+    });
+    try {
+      const response = await app.inject("/");
+      expect(response.statusCode).toBe(429);
+      expect(response.json()).toEqual({
+        ok: false,
+        message: "rate limit exceeded, retry in 1 minute",
+        error: "rate-limit",
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
   test.each([undefined, null, {}, "invalid"])("does not mistake validation=%j for a validation error", async (validation) => {
     const app = Fastify();
     new ErrorsCollection("users").setupErrorHandler(app);

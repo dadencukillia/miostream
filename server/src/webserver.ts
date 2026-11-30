@@ -1,5 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify";
+import rateLimit from "@fastify/rate-limit";
 import connector, { type Connection } from "@lib/connector";
+import { ErrorsCollection, rateLimitErrorResponse } from "@lib/errorsCollection";
 import { PostgresConnection } from "@/connections/pg";
 import { S3Connection } from "@/connections/s3";
 import api from "@/api/api.plugin";
@@ -71,6 +73,13 @@ const defaultWebServerConfiguration: Required<WebServerConfiguration> = {
   modules: ["api", "cdn", "healthcheck", "openapi", "cronjobOutbox"],
   port: 8080
 }
+
+const rateLimitConfiguration = {
+  max: 100,
+  timeWindow: "1 minute",
+} as const;
+
+const serverErrors = new ErrorsCollection("server");
 
 // Web server
 
@@ -152,6 +161,16 @@ export class FastifyWebServer {
    * @param fastify - The Fastify instance where modules will be registered.
    */
   public async _fastifyRegisterModules(fastify: FastifyInstance) {
+    serverErrors.setupErrorHandler(fastify, [], true, true);
+
+    await fastify.register(rateLimit, {
+      ...rateLimitConfiguration,
+      errorResponseBuilder: (_request, context) => ({
+        statusCode: 429,
+        ...rateLimitErrorResponse(`rate limit exceeded, retry in ${context.after}`),
+      }),
+    });
+
     for (const module of this._modules) {
       await fastify.register(module.plugin, {
         prefix: module.endpoint
