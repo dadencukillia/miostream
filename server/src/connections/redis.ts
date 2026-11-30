@@ -1,9 +1,9 @@
 import type { Connection } from "@lib/connector";
 import * as config from "@config";
-import { createClientPool, RedisClientPool } from "redis";
+import { createClientPool, RedisClientPoolType } from "redis";
 
 
-export const RedisConnection: Connection<RedisClientPool> = {
+export const RedisConnection: Connection<RedisClientPoolType> = {
   /**
     * An Redis connection establisher for fastify-connector-plugin
     * Adds an "redis" decorator for the fastify instance
@@ -30,9 +30,7 @@ export const RedisConnection: Connection<RedisClientPool> = {
   async initFunc(fastify) {
     const client = createClientPool({
       url: config.REDIS_HOST
-    });
-    
-    client.on("error", (err) => fastify.log.error(err));
+    }).on("error", (err) => fastify.log.error(err));
     await client.connect();
 
     const pingResponse = await client?.ping();

@@ -1,13 +1,12 @@
-import type { S3Client } from "@aws-sdk/client-s3";
-import type { Pool } from 'pg';
 import type { AuthContext } from "@/api/auth/auth.middleware";
-import { RedisClientPool } from "redis";
+import type { RedisConnection, PostgresConnection, S3Connection } from "./connections/prelude";
+import type { ConnectionClient } from "@lib/connector";
 
 declare module 'fastify' {
   interface FastifyInstance {
-    s3: S3Client;
-    pg: Pool;
-    redis: RedisClientPool;
+    s3: ConnectionClient<typeof S3Connection>;
+    pg: ConnectionClient<typeof PostgresConnection>;
+    redis: ConnectionClient<typeof RedisConnection>;
   }
   
   interface FastifyRequest {
