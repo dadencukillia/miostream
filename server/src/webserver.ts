@@ -7,6 +7,7 @@ import cdn from "@/cdn/cdn.plugin";
 import healthcheck from "@/healthcheck";
 import { openapiJSONPlugin, openapiUIPlugin } from "@/openapi";
 import { outboxPlugin } from "./cronjobs";
+import { RedisConnection } from "./connections/redis";
 
 // Modules
 
@@ -25,7 +26,7 @@ export interface FastifyWebServerModule {
 const webServerModules = {
   api: {
     endpoint: "/api",
-    connections: [PostgresConnection, S3Connection],
+    connections: [PostgresConnection, S3Connection, RedisConnection],
     plugin: api,
   } as FastifyWebServerModule,
   cdn: {
