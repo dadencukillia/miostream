@@ -246,8 +246,8 @@ ORDER BY "year_released" DESC;
 -- name: UpdateAnimeById :one
 UPDATE public.animes
 SET
-    "slug"                 = COALESCE(@slug::text, slug),
-    "title_ua"             = COALESCE(@title_ua::text, title_ua),
+    "slug"                 = COALESCE(sqlc.narg('slug')::text, slug),
+    "title_ua"             = COALESCE(sqlc.narg('title_ua')::text, title_ua),
     "title_en"             = COALESCE(sqlc.narg('title_en')::text, title_en),
     "title_original"       = COALESCE(sqlc.narg('title_original')::text, title_original),
     "anime_description"    = COALESCE(sqlc.narg('anime_description')::text, anime_description),
@@ -286,8 +286,8 @@ SET
         WHEN 'anime_status' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
         ELSE COALESCE(sqlc.narg('anime_status')::anime_status_enum, anime_status)
     END,
-    "anime_format"         = COALESCE(@anime_format::anime_format_enum, anime_format),
-    "available"            = COALESCE(@available::boolean, available)
+    "anime_format"         = COALESCE(sqlc.narg('anime_format')::anime_format_enum, anime_format),
+    "available"            = COALESCE(sqlc.narg('available')::boolean, available)
 WHERE "anime_id" = @anime_id::uuid
 RETURNING *;
 
