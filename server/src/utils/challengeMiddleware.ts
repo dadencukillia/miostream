@@ -18,7 +18,7 @@ type AnyRoutePreHandler = preHandlerAsyncHookHandler<
   any
 >;
 
-const redisChallengeDenyKey = (challengeToken: string) => `denylist:challenge:${challengeToken}`;
+const redisChallengeDenyKey = (challengeIdHex: string) => `denylist:challenge:${challengeIdHex}`;
 
 function b64uDecode(s: string): Uint8Array | null {
   try {
@@ -249,13 +249,13 @@ export const challengeMiddleware = (opts: ChallengeOptions): AnyRoutePreHandler 
   const solutionToken = (request.query as { solutionToken?: unknown }).solutionToken ?? "";
   if (typeof solutionToken !== "string" || solutionToken.length === 0) return await fallback(request, reply);
 
-  // Check denylist
-  const [solutionPart, payloadPart, signPart] = solutionToken.split(".");
-  if (!solutionPart || !payloadPart || !signPart) return await fallback(request, reply);
-  const challengeToken = `${payloadPart}.${signPart}`;
+  // Verify
+  const payload = verifySolutionToken(opts.scopeSlug, solutionToken);
+  if (!payload) return await fallback(request, reply);
 
+  // Check denylist
   try {
-    const exists = await redis.exists(redisChallengeDenyKey(challengeToken.trim()));
+    const exists = await redis.exists(redisChallengeDenyKey(payload.challengeId.toHex()));
     if (exists > 0) return await fallback(request, reply);
   } catch(e) {
     request.log.error(e);
@@ -264,13 +264,9 @@ export const challengeMiddleware = (opts: ChallengeOptions): AnyRoutePreHandler 
 
   // Add to denylist
   try {
-    await request.server.redis.setEx(redisChallengeDenyKey(`${payloadPart}.${signPart}`), opts.challengeDeadlineSeconds + 1, "1");
+    await request.server.redis.setEx(redisChallengeDenyKey(payload.challengeId.toHex()), opts.challengeDeadlineSeconds + 1, "1");
   } catch(e) {
     request.log.error(e);
     return await fallback(request, reply);
   }
-
-  // Verify
-  const payload = verifySolutionToken(opts.scopeSlug, solutionToken);
-  if (!payload) return await fallback(request, reply);
 };
