@@ -4,7 +4,6 @@ import * as config from "@config";
 import { ErrorResponse } from "@lib/errorsCollection";
 import Type, { Static } from "typebox";
 import { CryptoHasher } from "bun";
-import { RedisClientPoolType } from "redis";
 
 const KEY_LENGTH = 16;
 const KEY_PREFIX_LENGTH = 8;
