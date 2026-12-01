@@ -253,20 +253,20 @@ export const challengeMiddleware = (opts: ChallengeOptions): AnyRoutePreHandler 
   const payload = verifySolutionToken(opts.scopeSlug, solutionToken);
   if (!payload) return await fallback(request, reply);
 
-  // Check denylist
+  // Add and check denylist
+
+  let existed = false;
   try {
-    const exists = await redis.exists(redisChallengeDenyKey(payload.challengeId.toHex()));
-    if (exists > 0) return await fallback(request, reply);
+    const setResult = await redis.set(redisChallengeDenyKey(payload.challengeId.toHex()), "1", {
+      NX: true,
+      EX: opts.challengeDeadlineSeconds + 1,
+    });
+
+    if (!setResult) existed = true;
   } catch(e) {
     request.log.error(e);
     return await fallback(request, reply);
   }
 
-  // Add to denylist
-  try {
-    await request.server.redis.setEx(redisChallengeDenyKey(payload.challengeId.toHex()), opts.challengeDeadlineSeconds + 1, "1");
-  } catch(e) {
-    request.log.error(e);
-    return await fallback(request, reply);
-  }
+  if (existed) return await fallback(request, reply);
 };
