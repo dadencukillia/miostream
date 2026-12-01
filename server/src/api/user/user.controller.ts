@@ -1,5 +1,4 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import "@context";
 import { UserErrors } from "./user.errors";
 import type * as dto from "./user.dto";
 import * as services from "./services/user.service";
