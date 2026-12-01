@@ -4,6 +4,7 @@ import * as config from "@config";
 import { ErrorResponse } from "@lib/errorsCollection";
 import Type, { Static } from "typebox";
 import { CryptoHasher } from "bun";
+import { RedisClientPoolType } from "redis";
 
 const KEY_LENGTH = 16;
 const KEY_PREFIX_LENGTH = 8;
@@ -17,6 +18,8 @@ type AnyRoutePreHandler = preHandlerAsyncHookHandler<
   RawReplyDefaultExpression<RawServerDefault>,
   any
 >;
+
+const redisChallengeDenyKey = (challengeToken: string) => `denylist:challenge:${challengeToken}`;
 
 function b64uDecode(s: string): Uint8Array | null {
   try {
@@ -241,11 +244,34 @@ export const challengeMiddleware = (opts: ChallengeOptions): AnyRoutePreHandler 
       .send(body);
   };
 
+  const redis = request.server.redis;
+
+  // Get solution token
   const solutionToken = (request.query as { solutionToken?: unknown }).solutionToken ?? "";
   if (typeof solutionToken !== "string" || solutionToken.length === 0) return await fallback(request, reply);
 
+  // Check denylist
+  const [solutionPart, payloadPart, signPart] = solutionToken.split(".");
+  if (!solutionPart || !payloadPart || !signPart) return await fallback(request, reply);
+  const challengeToken = `${payloadPart}.${signPart}`;
+
+  try {
+    const exists = await redis.exists(redisChallengeDenyKey(challengeToken.trim()));
+    if (exists > 0) return await fallback(request, reply);
+  } catch(e) {
+    request.log.error(e);
+    return await fallback(request, reply);
+  }
+
+  // Add to denylist
+  try {
+    await request.server.redis.setEx(redisChallengeDenyKey(`${payloadPart}.${signPart}`), opts.challengeDeadlineSeconds + 1, "1");
+  } catch(e) {
+    request.log.error(e);
+    return await fallback(request, reply);
+  }
+
+  // Verify
   const payload = verifySolutionToken(opts.scopeSlug, solutionToken);
   if (!payload) return await fallback(request, reply);
-
-  // TODO: add redis denylist
 };

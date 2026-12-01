@@ -111,7 +111,7 @@ export const authMiddleware: AnyRoutePreHandler = async (request: FastifyRequest
 
   if (!token) return;
 
-  const accessTokenPayload = await verifyAccessToken(token);
+  const accessTokenPayload = await verifyAccessToken(token, request.server.redis);
   request.auth = new AuthContext(BigInt(accessTokenPayload.sessionId), accessTokenPayload.sub);
 }
 

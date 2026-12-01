@@ -205,7 +205,5 @@ export const logout = async (
 
     setSessionCookie(reply, "", 0);
 
-    // TODO: make denylist in Redis
-
     return redirect();
 }
