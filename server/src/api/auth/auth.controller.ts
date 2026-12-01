@@ -197,17 +197,13 @@ export const logout = async (
         tokenRotationMillis: -1
     });
 
-    try {
-        await deleteSessionById(request.server.pg, { sessionId: sessionId.toString() });
-    } catch (e) {
-        throw AuthErrors
-            .error("auth-db-failed")
-            .withDetails(e);
-    }
+    await sessionServices.deleteSession(
+      request.server.pg,
+      request.server.redis,
+      sessionId.toString()
+    );
 
     setSessionCookie(reply, "", 0);
-
-    // TODO: make denylist in Redis
 
     return redirect();
 }

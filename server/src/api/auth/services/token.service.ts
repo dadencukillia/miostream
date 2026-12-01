@@ -9,6 +9,8 @@ import {
 	type SecretKey,
 } from "paseto/v4/public";
 import { AuthErrors } from "../auth.errors";
+import { RedisClientPoolType } from "redis";
+import { redisSessionDenyKey } from "./session.service";
 
 // Helpers
 
@@ -76,10 +78,11 @@ export async function generateAccessToken(sessionId: string|bigint, userId: stri
  * Verifies the signature and expiration only, then returns the full payload.
  *
  * @param token - access token to validate.
+ * @param redis - additionally check token on revoke, leave undefined if you want skip this check.
  *
  * @returns session ID and user ID on success.
  */
-export async function verifyAccessToken(token: string): Promise<AccessTokenPayload> {
+export async function verifyAccessToken(token: string, redis?: RedisClientPoolType): Promise<AccessTokenPayload> {
 	let claims;
 
 	try {
@@ -88,7 +91,20 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
 		throw AuthErrors.error("auth-invalid-access-token").withDetails(e);
 	}
 
-	return claims as unknown as AccessTokenPayload;
+  const tokenPayload = claims as unknown as AccessTokenPayload;
+
+  if (redis) {
+    let exists = 1;
+    try {
+      exists = await redis.exists(redisSessionDenyKey(tokenPayload.sessionId));
+    } catch(e) {
+      throw AuthErrors.error("auth-internal-token-validation").withDetails(e);
+    }
+
+    if (exists > 0) throw AuthErrors.error("auth-access-token-revoked");
+  }
+
+	return tokenPayload;
 }
 
 /**
