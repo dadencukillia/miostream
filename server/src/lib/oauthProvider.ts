@@ -28,6 +28,7 @@ export interface OAuthConfig {
 export interface AuthUrlResult {
     url: string;
     nonce: string;
+    codeVerifier: string;
 }
 
 /**
@@ -77,6 +78,10 @@ export class OAuthProvider {
     public getAuthorizationUrl(config: OAuthConfig): AuthUrlResult {
         // 32 cryptographically random bytes -> 44 characters in Base64
         const randomBytes = crypto.getRandomValues(new Uint8Array(32));
+        const codeVerifier = crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: "base64url" });
+        const codeChallenge = new Bun.CryptoHasher("sha256")
+          .update(codeVerifier)
+          .digest("base64url");
         const nonce = randomBytes.toBase64({ alphabet: "base64url", omitPadding: true });
 
         const signature = OAuthProvider.signPayload(this.slug, nonce, config.stateSecret);
@@ -87,6 +92,8 @@ export class OAuthProvider {
         url.searchParams.set("redirect_uri", config.redirectUri);
         url.searchParams.set("response_type", "code");
         url.searchParams.set("state", state);
+        url.searchParams.set("code_challenge", codeChallenge);
+        url.searchParams.set("code_challenge_method", "S256");
 
         if (config.scopes && config.scopes.length > 0) {
             url.searchParams.set("scope", config.scopes.join(" "));
@@ -94,6 +101,7 @@ export class OAuthProvider {
 
         return {
             url: url.toString(),
+            codeVerifier,
             nonce,
         };
     }
@@ -138,12 +146,13 @@ export class OAuthProvider {
     /**
      * Exchanges a temporary authorization code for an access_token with the provider.
      */
-    public async exchangeCodeForToken(code: string, config: OAuthConfig): Promise<string> {
+    public async exchangeCodeForToken(code: string, codeVerifier: string, config: OAuthConfig): Promise<string> {
         const body = new URLSearchParams({
             grant_type: "authorization_code",
             client_id: config.clientId,
             client_secret: config.clientSecret,
             redirect_uri: config.redirectUri,
+            code_verifier: codeVerifier,
             code,
         });
 

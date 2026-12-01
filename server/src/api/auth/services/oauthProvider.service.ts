@@ -8,8 +8,10 @@ import * as userServices from "@/api/user/user.shared";
 import { UAParser } from "ua-parser-js";
 import { SignMetadata } from "./session.service";
 import { UserType } from "@/api/user/user.dto";
+import { RedisClientPoolType } from "@redis/client";
 
 const REDIRECT_URI = `https://${config.SITE_ADDRESS}/api/auth/callback`;
+const redisCodeVerifierKey = (nonce: string) => `pkce:oauth;${nonce}`;
 
 const oauthProviders: Record<string, { provider: OAuthProvider; config: OAuthConfig }> = {
 	google: {
@@ -30,13 +32,26 @@ function getOAuthProviderEntry(slug: string) {
 	return entry;
 }
 
-export function createOAuthAuthorization(providerSlug: string) {
+export async function createOAuthAuthorization(redis: RedisClientPoolType, providerSlug: string) {
 	const entry = getOAuthProviderEntry(providerSlug);
-	return entry.provider.getAuthorizationUrl(entry.config);
+  const authorizationUrlParams = entry.provider.getAuthorizationUrl(entry.config);
+
+  try {
+    await redis.setEx(
+      redisCodeVerifierKey(authorizationUrlParams.nonce),
+      config.AuthAdjustments.OAUTH_PROVIDER_TIMEOUT_SECONDS,
+      authorizationUrlParams.codeVerifier
+    );
+  } catch(e) {
+    throw AuthErrors.error("auth-redis-failed").withDetails(e);
+  }
+
+	return authorizationUrlParams;
 }
 
 export async function authenticateOAuthCallback(
 	client: Pool,
+	redis: RedisClientPoolType,
 	state: string,
 	nonce: string,
 	code: string
@@ -48,11 +63,22 @@ export async function authenticateOAuthCallback(
 		throw AuthErrors.error("oauth-invalid-state");
 	}
 
+  let codeVerifier = "";
+  try {
+    codeVerifier = await redis.getDel(redisCodeVerifierKey(nonce)) ?? "";
+  } catch(e) {
+    throw AuthErrors.error("auth-redis-failed").withDetails(e);
+  }
+
+  if (!codeVerifier) {
+    throw AuthErrors.error("oauth-timeout");
+  }
+
 	const entry = getOAuthProviderEntry(stateVerification.provider);
 
 	let profile: GoogleOAuthUserInfo;
 	try {
-		const providerToken = await entry.provider.exchangeCodeForToken(code, entry.config);
+		const providerToken = await entry.provider.exchangeCodeForToken(code, codeVerifier, entry.config);
 		profile = await entry.provider.getUserInfo<GoogleOAuthUserInfo>(providerToken);
 	} catch (e) {
 		throw AuthErrors.error("oauth-missing-code").withDetails(e);

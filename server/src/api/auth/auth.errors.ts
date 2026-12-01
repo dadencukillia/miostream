@@ -8,7 +8,8 @@ export const AuthErrors = new ErrorsSet("auth", {
     "auth-invalid-access-token": [401, "invalid access token"],
     "auth-invalid-credentials": [401, "invalid email/nickname or password"],
     "auth-db-failed": [500, "couldn't reach database"],
+    "auth-redis-failed": [500, "couldn't reach cache storage"],
     "auth-db-not-found": [404, "entry not found in database"],
-    "not-implemented": [501, "endpoint is not implemented yet"],
     "auth-no-session-access": [403, "no access to the authorization session"],
+    "oauth-timeout": [408, "oauth proccess timed out"]
 });
