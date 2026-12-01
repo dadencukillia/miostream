@@ -78,7 +78,10 @@ export class OAuthProvider {
     public getAuthorizationUrl(config: OAuthConfig): AuthUrlResult {
         // 32 cryptographically random bytes -> 44 characters in Base64
         const randomBytes = crypto.getRandomValues(new Uint8Array(32));
-        const codeVerifier = crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: "base64url" });
+        const codeVerifier = crypto.getRandomValues(new Uint8Array(32)).toBase64({
+          alphabet: "base64url",
+          omitPadding: true
+        });
         const codeChallenge = new Bun.CryptoHasher("sha256")
           .update(codeVerifier)
           .digest("base64url");
