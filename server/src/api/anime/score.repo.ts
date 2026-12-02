@@ -25,7 +25,7 @@ export async function anilistScoreByMalID(malId: number|bigint): Promise<number|
     "body": JSON.stringify({
       "query": anilistQuery,
       "variables": {
-        "idMal": malId
+        "idMal": Number(malId)
       },
       "operationName": "Media"
     }),
@@ -37,7 +37,7 @@ export async function anilistScoreByMalID(malId: number|bigint): Promise<number|
   const bodyJson = await response.json() as {
     data: {
       anime: {
-        meanScore: number
+        meanScore: number|null
         status: string
       }
     }
@@ -47,7 +47,10 @@ export async function anilistScoreByMalID(malId: number|bigint): Promise<number|
   if (["NOT_YET_RELEASED", "CANCELLED"].includes(status))
     return null;
 
-  return bodyJson.data.anime.meanScore / 10;
+  const score = bodyJson.data.anime.meanScore;
+  if (score === null) return null;
+
+  return score / 10;
 }
 
 /**
@@ -116,8 +119,8 @@ export async function scoreByMalID(malId: number|bigint): Promise<number|null> {
  * @returns score if anime has it or null if anime is not exist or anime hasn't any score.
  */
 export async function redisCacheScoreByMalID(malId: number|bigint, redis: RedisClientPoolType): Promise<number|null> {
-  const redisScoreKey = `score:anime:${redis}`;
-  const redisScoreLastUpdateKey = `scoreUpdate:anime:${redis}`;
+  const redisScoreKey = `score:anime:${malId}`;
+  const redisScoreLastUpdateKey = `scoreUpdate:anime:${malId}`;
 
   // Get cached value and cache update time
 
@@ -141,7 +144,8 @@ export async function redisCacheScoreByMalID(malId: number|bigint, redis: RedisC
       .multi()
       .set(redisScoreLastUpdateKey, Date.now())
       .set(redisScoreKey, JSON.stringify(apiScore))
-      .exec();
+      .exec()
+      .catch(e => console.error(e));
 
     return apiScore;
   } else {
@@ -161,7 +165,7 @@ export async function redisCacheScoreByMalID(malId: number|bigint, redis: RedisC
             .exec();
         });
       }
-    })();
+    })().catch(e => console.error(e));
 
     return JSON.parse(cachedScore);
   }
