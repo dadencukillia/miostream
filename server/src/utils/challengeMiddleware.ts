@@ -18,6 +18,8 @@ type AnyRoutePreHandler = preHandlerAsyncHookHandler<
   any
 >;
 
+const redisChallengeDenyKey = (challengeIdHex: string) => `denylist:challenge:${challengeIdHex}`;
+
 function b64uDecode(s: string): Uint8Array | null {
   try {
     const bytes = Uint8Array.fromBase64(s, { alphabet: "base64url" });
@@ -241,11 +243,30 @@ export const challengeMiddleware = (opts: ChallengeOptions): AnyRoutePreHandler 
       .send(body);
   };
 
+  const redis = request.server.redis;
+
+  // Get solution token
   const solutionToken = (request.query as { solutionToken?: unknown }).solutionToken ?? "";
   if (typeof solutionToken !== "string" || solutionToken.length === 0) return await fallback(request, reply);
 
+  // Verify
   const payload = verifySolutionToken(opts.scopeSlug, solutionToken);
   if (!payload) return await fallback(request, reply);
 
-  // TODO: add redis denylist
+  // Add and check denylist
+
+  let existed = false;
+  try {
+    const setResult = await redis.set(redisChallengeDenyKey(payload.challengeId.toHex()), "1", {
+      NX: true,
+      EX: opts.challengeDeadlineSeconds + 1,
+    });
+
+    if (!setResult) existed = true;
+  } catch(e) {
+    request.log.error(e);
+    return await fallback(request, reply);
+  }
+
+  if (existed) return await fallback(request, reply);
 };

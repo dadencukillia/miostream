@@ -273,5 +273,6 @@ secrets:
   oauth_client_secret:
     external: true
   embedder_api_key:
+    external: true
   challenge_hmac_secret:
     external: true
