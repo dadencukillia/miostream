@@ -32,6 +32,7 @@ services:
     command: serve
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
+      TRUST_PROXY: ${TRUST_PROXY:-10.89.0.0/24}
       DB_PASS_FILE: /run/secrets/db_pass
       RUSTFS_ACCESS_KEY_FILE: /run/secrets/rustfs_access_key
       RUSTFS_SECRET_KEY_FILE: /run/secrets/rustfs_secret_key
@@ -51,7 +52,7 @@ services:
       MEILI_HOST: meilisearch:7700
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
     networks:
-      - shared
+      - proxy
       - internal
     healthcheck:
       test: ["CMD-SHELL", "wget -qO - http://127.0.0.1:8080/healthcheck"]
@@ -103,6 +104,7 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS}
     networks:
       - shared
+      - proxy
     deploy:
       restart_policy:
         condition: any
@@ -242,6 +244,11 @@ services:
 networks:
   shared:
     driver: overlay
+  proxy:
+    driver: overlay
+    ipam:
+      config:
+        - subnet: 10.89.0.0/24 # Trusted reverse-proxy network (Caddy <-> backend)
   internal:
     driver: overlay
 

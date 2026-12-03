@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify"
 import rateLimit from "@fastify/rate-limit";
 import connector, { type Connection } from "@lib/connector";
 import { ErrorsCollection, rateLimitErrorResponse } from "@lib/errorsCollection";
+import { TRUST_PROXY } from "@config";
 import { PostgresConnection } from "@/connections/pg";
 import { S3Connection } from "@/connections/s3";
 import api from "@/api/api.plugin";
@@ -132,6 +133,7 @@ export class FastifyWebServer {
     return Fastify({
       logger: true,
       pluginTimeout: 0,
+      trustProxy: TRUST_PROXY,
       ajv: {
         customOptions: {
           unicodeRegExp: true,
