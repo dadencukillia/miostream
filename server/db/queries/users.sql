@@ -299,6 +299,10 @@ SET
     "last_watch_date"   = sqlc.narg('last_watch_date'),
     "updated_at"        = now()
 WHERE "user_id" = @user_id::uuid
+  AND "max_streak" = @expected_max_streak
+  AND "timezone" = @expected_timezone
+  AND "streak_start_date" IS NOT DISTINCT FROM sqlc.narg('expected_streak_start_date')::date
+  AND "last_watch_date" IS NOT DISTINCT FROM sqlc.narg('expected_last_watch_date')::date
 RETURNING 
     "user_id",
     "nickname",
