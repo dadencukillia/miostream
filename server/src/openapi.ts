@@ -3,6 +3,7 @@ import websocket from "@fastify/websocket";
 import Fastify, { type FastifyPluginAsync, type FastifyReply, type FastifyRequest } from "fastify";
 import api from "@/api/api.plugin";
 import cdn from "@/cdn/cdn.plugin";
+import websocketPlugin from "@/websocket/websocket.plugin";
 import scalarPlugin from '@scalar/fastify-api-reference';
 
 /**
@@ -38,6 +39,7 @@ export const openapiJSONPlugin: FastifyPluginAsync = async (fastify, _opts) => {
   await fastifyInstance.register(websocket);
   await fastifyInstance.register(api, { prefix: "/api" });
   await fastifyInstance.register(cdn, { prefix: "/cdn" });
+  await fastifyInstance.register(websocketPlugin, { prefix: "/websocket" });
 
   await fastifyInstance.ready();
 

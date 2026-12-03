@@ -5,6 +5,7 @@ import { PostgresConnection } from "@/connections/pg";
 import { S3Connection } from "@/connections/s3";
 import api from "@/api/api.plugin";
 import cdn from "@/cdn/cdn.plugin";
+import websocketPlugin from "@/websocket/websocket.plugin";
 import healthcheck from "@/healthcheck";
 import { openapiJSONPlugin, openapiUIPlugin } from "@/openapi";
 import { outboxPlugin } from "./cronjobs";
@@ -33,6 +34,11 @@ const webServerModules = {
     endpoint: "/cdn",
     connections: [PostgresConnection, S3Connection],
     plugin: cdn,
+  } as FastifyWebServerModule,
+  websocket: {
+    endpoint: "/websocket",
+    connections: [PostgresConnection],
+    plugin: websocketPlugin,
   } as FastifyWebServerModule,
   healthcheck: {
     endpoint: "/healthcheck",
@@ -69,7 +75,7 @@ export interface WebServerConfiguration {
 }
 
 const defaultWebServerConfiguration: Required<WebServerConfiguration> = {
-  modules: ["api", "cdn", "healthcheck", "openapi", "cronjobOutbox"],
+  modules: ["api", "cdn", "websocket", "healthcheck", "openapi", "cronjobOutbox"],
   port: 8080
 }
 
