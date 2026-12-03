@@ -46,26 +46,6 @@ function handleDbError(error: unknown): never {
 		if (detail.includes("slug")) {
 			throw AnimeErrors.error("anime-already-exists").withMessage("anime with this slug already exists");
 		}
-		if (detail.includes("mal_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this MAL ID already exists",
-			);
-		}
-		if (detail.includes("anilist_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this AniList ID already exists",
-			);
-		}
-		if (detail.includes("hikka_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this Hikka ID already exists",
-			);
-		}
-		if (detail.includes("imdb_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this IMDb ID already exists",
-			);
-		}
 
 		throw AnimeErrors.error("anime-already-exists").withMessage(
 			"anime with the same unique fields already exists",
@@ -97,10 +77,7 @@ const uniqueGenres = (genres: GenreType[] | undefined): GenreType[] => [
 
 const NULLABLE_ANIME_FIELDS = {
 	coverId: "cover_id",
-	malId: "mal_id",
-	anilistId: "anilist_id",
-	hikkaId: "hikka_id",
-	imdbId: "imdb_id",
+	score: "score",
 	yearReleased: "year_released",
 	ageRestriction: "age_restriction",
 	animeStatus: "anime_status",
@@ -163,10 +140,7 @@ export async function createAnime(
 		animeDescription: data.animeDescription ?? "",
 		coverId: null,
 		productionStudio: data.productionStudio ?? "",
-		malId: data.malId ?? null,
-		anilistId: data.anilistId ?? null,
-		hikkaId: data.hikkaId ?? null,
-		imdbId: data.imdbId ?? null,
+		score: data.score ?? null,
 		yearReleased: data.yearReleased ?? null,
 		avgEpisodeDuration: data.avgEpisodeDuration ?? 0,
 		episodesCount: data.episodesCount ?? 0,
@@ -207,10 +181,7 @@ export async function updateAnime(
 	if (data.productionStudio !== undefined) {
 		patch.productionStudio = data.productionStudio;
 	}
-	if (data.malId !== undefined) patch.malId = data.malId;
-	if (data.anilistId !== undefined) patch.anilistId = data.anilistId;
-	if (data.hikkaId !== undefined) patch.hikkaId = data.hikkaId;
-	if (data.imdbId !== undefined) patch.imdbId = data.imdbId;
+	if (data.score !== undefined) patch.score = data.score;
 	if (data.yearReleased !== undefined) {
 		patch.yearReleased = data.yearReleased;
 	}
@@ -327,10 +298,7 @@ export interface CreateAnimeRecord {
 	animeDescription: string;
 	coverId: string | null;
 	productionStudio: string;
-	malId: number | null;
-	anilistId: number | null;
-	hikkaId: string | null;
-	imdbId: string | null;
+	score: number | null;
 	yearReleased: number | null;
 	avgEpisodeDuration: number;
 	episodesCount: number;
@@ -413,10 +381,7 @@ async function repoCreateAnime(
 			animeDescription: input.animeDescription,
 			coverId: input.coverId,
 			productionStudio: input.productionStudio,
-			malId: input.malId === null ? null : String(input.malId),
-			anilistId: input.anilistId === null ? null : String(input.anilistId),
-			hikkaId: input.hikkaId,
-			imdbId: input.imdbId,
+			score: input.score,
 			yearReleased: input.yearReleased,
 			avgEpisodeDuration: input.avgEpisodeDuration,
 			episodesCount: input.episodesCount,
@@ -458,10 +423,7 @@ async function repoUpdateAnime(
 			nullFields,
 			coverId: patch.coverId ?? null,
 			productionStudio: patch.productionStudio ?? null,
-			malId: patch.malId === undefined || patch.malId === null ? null : String(patch.malId),
-			anilistId: patch.anilistId === undefined || patch.anilistId === null ? null : String(patch.anilistId),
-			hikkaId: patch.hikkaId ?? null,
-			imdbId: patch.imdbId ?? null,
+			score: patch.score ?? null,
 			yearReleased: patch.yearReleased ?? null,
 			avgEpisodeDuration: patch.avgEpisodeDuration ?? null,
 			episodesCount: patch.episodesCount ?? null,

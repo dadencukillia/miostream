@@ -7,10 +7,7 @@ INSERT INTO public.animes (
     anime_description,
     cover_id,
     production_studio,
-    mal_id,
-    anilist_id,
-    hikka_id,
-    imdb_id,
+    score,
     year_released,
     avg_episode_duration,
     episodes_count,
@@ -26,10 +23,7 @@ INSERT INTO public.animes (
     @anime_description::text,
     sqlc.narg('cover_id')::uuid,
     @production_studio::text,
-    sqlc.narg('mal_id')::bigint,
-    sqlc.narg('anilist_id')::bigint,
-    sqlc.narg('hikka_id')::text,
-    sqlc.narg('imdb_id')::text,
+    sqlc.narg('score')::real,
     sqlc.narg('year_released')::smallint,
     @avg_episode_duration::smallint,
     @episodes_count::smallint,
@@ -56,10 +50,7 @@ SELECT
     a.anime_description,
     a.cover_id,
     a.production_studio,
-    a.mal_id,
-    a.anilist_id,
-    a.hikka_id,
-    a.imdb_id,
+    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
@@ -122,10 +113,7 @@ SELECT
     a.anime_description,
     a.cover_id,
     a.production_studio,
-    a.mal_id,
-    a.anilist_id,
-    a.hikka_id,
-    a.imdb_id,
+    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
@@ -152,10 +140,7 @@ SELECT
     a.anime_description,
     a.cover_id,
     a.production_studio,
-    a.mal_id,
-    a.anilist_id,
-    a.hikka_id,
-    a.imdb_id,
+    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
@@ -256,21 +241,9 @@ SET
         ELSE COALESCE(sqlc.narg('cover_id')::uuid, cover_id)
     END,
     "production_studio"    = COALESCE(sqlc.narg('production_studio')::text, production_studio),
-    "mal_id"               = CASE
-        WHEN 'mal_id' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
-        ELSE COALESCE(sqlc.narg('mal_id')::bigint, mal_id)
-    END,
-    "anilist_id"           = CASE
-        WHEN 'anilist_id' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
-        ELSE COALESCE(sqlc.narg('anilist_id')::bigint, anilist_id)
-    END,
-    "hikka_id"             = CASE
-        WHEN 'hikka_id' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
-        ELSE COALESCE(sqlc.narg('hikka_id')::text, hikka_id)
-    END,
-    "imdb_id"              = CASE
-        WHEN 'imdb_id' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
-        ELSE COALESCE(sqlc.narg('imdb_id')::text, imdb_id)
+    "score"                = CASE
+        WHEN 'score' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
+        ELSE COALESCE(sqlc.narg('score')::real, score)
     END,
     "year_released"        = CASE
         WHEN 'year_released' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
