@@ -8,9 +8,9 @@ import { grantAuthMiddleware } from "@/api/auth/auth.middleware";
 
 export const supportedFormats = ["webp", "png", "avif", "gif"] as const;
 
-interface CDNStorageParams {
+export interface CDNStorageParams {
   sizes: ("original"|"half"|number)[],
-  format: ("original"|(typeof supportedFormats[number]))[],
+  formats: ("original"|(typeof supportedFormats[number]))[],
   quality: number,
   animated: boolean,
   onDelete: (slug: string, db: Pool, redis: RedisClientPoolType) => Promise<void>,
@@ -19,14 +19,14 @@ interface CDNStorageParams {
 export const personalizationOptions = {
   frame: {
     sizes: [384, "original"], // 384 is avatar size multiplied by 1.5
-    format: ["webp"],
+    formats: ["webp"],
     quality: 0.9,
     animated: true,
     onDelete: async (_a, _b, _c) => {}
   },
   background: {
     sizes: ["original", 1920, 1280, 640],
-    format: ["webp"],
+    formats: ["webp"],
     quality: 0.9,
     animated: true,
     onDelete: async (_a, _b, _c) => {}
