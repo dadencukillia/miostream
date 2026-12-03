@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import type { RedisClientPoolType } from "redis";
 import {
   countListUnits,
   createListUnit as createListUnitQuery,
@@ -20,6 +21,21 @@ import type {
   ListUnitsPageResponseType,
   UpdateListUnitRequestPayloadType
 } from "./list.dto";
+import { cacheBumpVersion, cacheGetJson, cacheGetVersion, cacheSetJson } from "@utils/cache";
+
+const LIST_CACHE_TTL_SECONDS = 300;
+const LIST_CACHE_VERSION_TTL_SECONDS = 86_400;
+
+const listVersionKey = (userId: string): string => `cache:list:user:${userId}:ver`;
+const listUnitsCacheKey = (
+	userId: string,
+	version: string,
+	status: string | null,
+	sort: string,
+	page: number,
+	limit: number,
+): string =>
+	`cache:list:user:${userId}:units:v${version}:${status ?? "all"}:${sort}:${page}:${limit}`;
 
 function mapDbError(error: any): never {
 	if (error?.code === "23505") {
@@ -38,6 +54,7 @@ export async function createListUnit(
 	db: Pool,
 	userId: string,
 	input: CreateListUnitRequestPayloadType,
+	redis?: RedisClientPoolType,
 ): Promise<ListUnitResponseType> {
 	const watchedEpisodes = input.watchedEpisodes ?? 0;
 	const repeatTimes = input.repeatTimes ?? 0;
@@ -57,6 +74,8 @@ export async function createListUnit(
 	if (!row) {
 		throw ListErrors.error("list-not-found");
 	}
+
+	await cacheBumpVersion(redis, listVersionKey(userId), LIST_CACHE_VERSION_TTL_SECONDS);
 	return toListUnitModel(row);
 }
 
@@ -65,6 +84,7 @@ export async function updateListUnit(
 	userId: string,
 	animeId: string,
 	input: UpdateListUnitRequestPayloadType,
+	redis?: RedisClientPoolType,
 ): Promise<ListUnitResponseType> {
 	const existing = await getListUnit(db, { userId, animeId });
 	if (!existing) {
@@ -84,20 +104,30 @@ export async function updateListUnit(
 	if (!row) {
 		throw ListErrors.error("list-not-found");
 	}
+
+	await cacheBumpVersion(redis, listVersionKey(userId), LIST_CACHE_VERSION_TTL_SECONDS);
 	return toListUnitModel(row);
 }
 
-export async function deleteListUnit(db: Pool, userId: string, animeId: string): Promise<void> {
+export async function deleteListUnit(
+	db: Pool,
+	userId: string,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<void> {
 	const row = await deleteListUnitQuery(db, { userId, animeId });
 	if (!row) {
 		throw ListErrors.error("list-not-found");
 	}
+
+	await cacheBumpVersion(redis, listVersionKey(userId), LIST_CACHE_VERSION_TTL_SECONDS);
 }
 
 export async function getListUnits(
 	db: Pool,
 	userId: string,
 	query: GetListUnitsRequestQueriesType,
+	redis?: RedisClientPoolType,
 ): Promise<ListUnitsPageResponseType> {
 	const page = query.page ?? 1;
 	const limit = query.limit ?? 20;
@@ -105,16 +135,21 @@ export async function getListUnits(
 	const status = query.status ?? null;
 	const sort = query.sort ?? "startedWatching";
 
+	const version = await cacheGetVersion(redis, listVersionKey(userId));
+	const cacheKey = listUnitsCacheKey(userId, version, status, sort, page, limit);
+	const cached = await cacheGetJson<ListUnitsPageResponseType>(redis, cacheKey);
+	if (cached && Array.isArray(cached.items) && cached.pagination) {
+		return cached;
+	}
+
 	const [counted, rows] = await Promise.all([
 		countListUnits(db, { userId, status }),
 		listListUnits(db, { userId, status, sort, limit, offset }),
 	]);
 	const total = counted?.total ?? 0;
 
-	const items = rows.map((row) => toListUnitWithAnimeModel(row));
-
-	return {
-		items,
+	const result: ListUnitsPageResponseType = {
+		items: rows.map((row) => toListUnitWithAnimeModel(row)),
 		pagination: {
 			page,
 			limit,
@@ -122,4 +157,7 @@ export async function getListUnits(
 			totalPages: Math.ceil(total / limit),
 		},
 	};
+
+	await cacheSetJson(redis, cacheKey, result, LIST_CACHE_TTL_SECONDS);
+	return result;
 }
