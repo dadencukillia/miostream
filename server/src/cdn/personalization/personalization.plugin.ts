@@ -38,9 +38,9 @@ const requireAdmin = grantAuthMiddleware({ userHasRole: ["admin"] });
 const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts: FastifyPluginOptions) => {
   AvatarErrors.setupErrorHandler(fastify);
 
-  fastify.get('/:type/:slug', { schema: schemas.GetImageSchema }, controllers.getAvatarController);
-  fastify.put('/:type/:slug', { schema: schemas.PutImageSchema, preHandler: requireAdmin }, controllers.getAvatarController);
-  fastify.delete('/:type/:slug', { schema: schemas.DeleteImageSchema, preHandler: requireAdmin }, controllers.getAvatarController);
+  fastify.get('/:type/:slug', { schema: schemas.GetImageSchema }, controllers.getImageController);
+  fastify.put('/:type/:slug', { schema: schemas.PutImageSchema, preHandler: requireAdmin }, controllers.putImageController);
+  fastify.delete('/:type/:slug', { schema: schemas.DeleteImageSchema, preHandler: requireAdmin }, controllers.deleteImageController);
 };
 
 export default modulePlugin;
