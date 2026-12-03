@@ -101,7 +101,7 @@ export const redirectToProvider = async (
         Reply: dto.RedirectToProviderReturnType;
     }>
 ) => {
-    const { url, nonce } = oauthProviderServices.createOAuthAuthorization(request.query.provider);
+    const { url, nonce } = await oauthProviderServices.createOAuthAuthorization(request.server.redis, request.query.provider);
 
     setNonceCookie(reply, nonce, config.AuthAdjustments.OAUTH_NONCE_MAX_AGE_SECONDS);
 
@@ -133,6 +133,7 @@ export const oauthCallback = async (
 
     const { userId } = await oauthProviderServices.authenticateOAuthCallback(
         request.server.pg,
+        request.server.redis,
         state,
         nonce,
         code
