@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type * as dtos from "./personalization.dto";
-import { getTheBestPreferedImageOption, getImage } from "./personalization.service";
+import { getTheBestPreferedImageOption, getImage, removeImageSet } from "./personalization.service";
 import { personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
 
@@ -64,6 +64,18 @@ export const deleteImageController = async (
   reply: FastifyReply<{ Params: dtos.ImageRequestParamsType, Reply: dtos.DeleteImageReturnType }>
 ) => {
   const { type, slug } = request.params;
+
+  if (!Object.getOwnPropertyNames(personalizationOptions).includes(type))
+    throw PersonalizationErrors.error("invalid-type-name");
+
+  const typeTyped = type as keyof typeof personalizationOptions;
+
+  await removeImageSet(
+    request.server.s3,
+    request.server.pg,
+    request.server.redis,
+    typeTyped, slug
+  );
 
   return reply
     .status(204)

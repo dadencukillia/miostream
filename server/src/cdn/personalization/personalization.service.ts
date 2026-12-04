@@ -1,7 +1,9 @@
 import type { S3Client } from "@aws-sdk/client-s3";
-import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response } from "./personalization.repo";
+import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants } from "./personalization.repo";
 import { CDNStorageParams, personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
+import { Pool } from "pg";
+import { RedisClientPoolType } from "redis";
 
 // Services
 
@@ -88,5 +90,37 @@ export async function getImage(
     return image;
   } catch(e) {
     throw PersonalizationErrors.error("s3-read-storage");
+  }
+}
+
+export async function removeImageSet(
+  s3: S3Client,
+  db: Pool,
+  redis: RedisClientPoolType,
+  type: keyof typeof personalizationOptions,
+  slug: string,
+) {
+  try {
+    await personalizationOptions[type].onDelete(slug, db, redis);
+  } catch(e) {
+    throw PersonalizationErrors.error("cant-reset-profile-fields").withDetails(e);
+  }
+
+  let setFound = false;
+  try {
+    const manifest = await removeManifest(s3, type, slug);
+    if (manifest !== null) setFound = true;
+  } catch(e) {
+    throw PersonalizationErrors.error("set-manifest-remove-failed").withDetails(e);
+  }
+
+  if (!setFound) {
+    throw PersonalizationErrors.error("set-not-found");
+  }
+
+  try {
+    await removeImagesVariants(s3, type, slug);
+  } catch(e) {
+    throw PersonalizationErrors.error("set-images-remove-failed");
   }
 }

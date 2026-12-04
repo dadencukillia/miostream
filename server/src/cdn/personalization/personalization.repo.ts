@@ -60,6 +60,22 @@ export async function setManifest(
   }));
 }
 
+export async function removeManifest(
+  s3: S3Client,
+  type: keyof typeof personalizationOptions,
+  slug: string,
+) {
+  try {
+    return await s3.send(new DeleteObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: generateManifestName(type, slug)
+    }));
+  } catch(e) {
+    if (e instanceof NoSuchKey) return null;
+    throw e;
+  }
+}
+
 export async function getManifest(
   s3: S3Client,
   type: keyof typeof personalizationOptions,
@@ -155,16 +171,11 @@ export async function getImageCheckETag(
   return getImage(s3, type, slug, format, size);
 }
 
-export async function removeImagesSet(
+export async function removeImagesVariants(
   s3: S3Client,
   type: keyof typeof personalizationOptions,
   slug: string
 ) {
-  await s3.send(new DeleteObjectCommand({
-    Bucket: BUCKET_NAME,
-    Key: generateManifestName(type, slug)
-  }));
-
   const requests = generateVariants(type).map(async variant => {
     try {
       await s3.send(new DeleteObjectCommand({

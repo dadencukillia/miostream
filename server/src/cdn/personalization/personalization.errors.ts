@@ -7,4 +7,7 @@ export const PersonalizationErrors = new ErrorsSet("personalization", {
   "image-not-found": [404, "image is not found"],
   "invalid-type-name": [400, "invalid personalization type"],
   "invalid-format-name": [400, "unsupported format type"],
+  "cant-reset-profile-fields": [500, "profile fields reset failed"],
+  "set-manifest-remove-failed": [500, "set manifest remove failed"],
+  "set-images-remove-failed": [500, "set images remove failed"],
 });
