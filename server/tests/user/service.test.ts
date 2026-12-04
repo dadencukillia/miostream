@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import * as service from "@/api/user/services/user.service";
+import * as usersSqlc from "@sqlc/users_sql";
 import { getDatabasePool } from "../dbHelper";
-import { wipeOAuthUsers } from "../oauthHelper";
+import { newTestUser, wipeOAuthUsers } from "../oauthHelper";
 
 describe("user service", () => {
 	const db = getDatabasePool();
@@ -75,6 +76,51 @@ describe("user service", () => {
 			profileFrameUrl: "https://example.com/frame.webp",
 			profileBackgroundUrl: null,
 		});
+	});
+
+	test("credit daily streak", async () => {
+		const first = await service.creditUserStreak(db, userId);
+		expect(first).toMatchObject({
+			userId,
+			streak: 1,
+			maxStreak: 1,
+		});
+
+		const second = await service.creditUserStreak(db, userId);
+		expect(second).toMatchObject({
+			userId,
+			streak: 1,
+			maxStreak: 1,
+		});
+	});
+
+	test("preserves a streak credited after the initial read", async () => {
+		const streakUserId = await newTestUser(
+			db, "streak_conflict", "Streak Tester", "streak_conflict@miostream.dev",
+			"streak-conflict", "user", "active",
+		);
+		const readUser = usersSqlc.getUserById;
+		const read = spyOn(usersSqlc, "getUserById").mockImplementationOnce(async (client, args) => {
+			const snapshot = await readUser(client, args);
+			// Commit today's credit before the request can write using its old snapshot.
+			await db.query(
+				`UPDATE public.users
+				SET max_streak = 2,
+				    streak_start_date = (now() AT TIME ZONE timezone)::date - 1,
+				    last_watch_date = (now() AT TIME ZONE timezone)::date
+				WHERE user_id = $1`,
+				[streakUserId],
+			);
+			return snapshot;
+		});
+
+		try {
+			const credited = await service.creditUserStreak(db, streakUserId);
+			expect(credited).toMatchObject({ streak: 2, maxStreak: 2 });
+			expect(await service.getUserById(db, streakUserId)).toMatchObject({ streak: 2, maxStreak: 2 });
+		} finally {
+			read.mockRestore();
+		}
 	});
 
 	test("update password", async () => {

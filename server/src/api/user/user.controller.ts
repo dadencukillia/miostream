@@ -108,6 +108,14 @@ export const deleteUserAvatar = async (
     return reply.status(204).send(null);
 };
 
+export const creditUserStreak = async (
+    request: FastifyRequest<{}>,
+    reply: FastifyReply<{ Reply: dto.CreditUserStreakReturnType }>
+) => {
+    const user = await services.creditUserStreak(request.server.pg, request.auth!.userId);
+    return reply.status(200).send(transformOk(user));
+};
+
 export const updateUserCustomization = async (
     request: FastifyRequest<{ Body: dto.UpdateUserCustomizationRequestPayloadType }>,
     reply: FastifyReply<{ Body: dto.UpdateUserCustomizationRequestPayloadType; Reply: dto.UpdateUserCustomizationReturnType }>
