@@ -2,6 +2,7 @@ import { getTodayUtcMsInTimezone } from "@utils/timezones";
 import { generateTransformer } from "@lib/modelTransformer";
 import { MS_PER_DAY, parseCalendarDateToUtcMs } from "@utils/time";
 import { Plain } from "@utils/types";
+import type { personalizationOptions } from "@/cdn/personalization/personalization.shared";
 
 export function calculateUserStreak(
     streakStartDate: string | Date | null,
@@ -88,3 +89,39 @@ export const userTransformAvatarUrl = generateTransformer({
         avatarUrl: user.avatarId ? `/cdn/avatar/${user.avatarId}.webp` : null,
     }),
 });
+
+// Customization URL Transformation
+
+export const toPersonalizationUrl = (
+    type: keyof typeof personalizationOptions,
+    slug: string
+): string => `/cdn/personalization/${type}/${slug}`;
+
+export interface UserTransformCustomizationUrlInput {
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
+}
+
+export interface UserTransformCustomizationUrlOutput {
+    profileFrameUrl: string | null;
+    profileBackgroundUrl: string | null;
+}
+
+export const userTransformCustomizationUrl = generateTransformer({
+    delete: ["profileFrameSlug", "profileBackgroundSlug"],
+    map: (user: Plain<UserTransformCustomizationUrlInput>): Plain<UserTransformCustomizationUrlOutput> => ({
+        profileFrameUrl: user.profileFrameSlug
+            ? toPersonalizationUrl("frame", user.profileFrameSlug)
+            : null,
+        profileBackgroundUrl: user.profileBackgroundSlug
+            ? toPersonalizationUrl("background", user.profileBackgroundSlug)
+            : null,
+    }),
+});
+
+export const toUserModel = <
+    T extends Plain<UserTransformStreakInput> &
+    Plain<UserTransformAvatarUrlInput> &
+    Plain<UserTransformCustomizationUrlInput>
+>(row: T) =>
+    userTransformCustomizationUrl(userTransformAvatarUrl(userTransformStreak(row)));

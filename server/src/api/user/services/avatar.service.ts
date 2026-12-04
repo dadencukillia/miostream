@@ -12,11 +12,7 @@ import {
     type UpdateUserAvatarReturningOldRow
 } from "@sqlc/users_sql";
 import type * as dto from "../user.dto";
-import {
-    userTransformAvatarUrl,
-    userTransformOldAvatar,
-    userTransformStreak,
-} from "../user.model";
+import { toUserModel, userTransformOldAvatar } from "../user.model";
 
 const AVATAR_WIDTH = 256;
 const AVATAR_HEIGHT = 256;
@@ -85,7 +81,7 @@ export async function updateUserAvatarImage(
         }
     }
 
-    return userTransformAvatarUrl(userTransformStreak(userTransformOldAvatar(dbResponse)));
+    return toUserModel(userTransformOldAvatar(dbResponse));
 }
 
 export async function resetUserAvatar(
@@ -125,5 +121,5 @@ export async function resetUserAvatar(
         throw AvatarErrors.error("avatar-s3-remove").withDetails(e);
     }
 
-    return userTransformAvatarUrl(userTransformStreak(userTransformOldAvatar(dbResponse)));
+    return toUserModel(userTransformOldAvatar(dbResponse));
 }

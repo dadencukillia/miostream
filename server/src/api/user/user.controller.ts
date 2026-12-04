@@ -8,6 +8,7 @@ import { isValidTimezone } from "@utils/timezones";
 import { isUuid, normalizeUuid } from "@utils/uuid";
 import { isReservedNickname } from "@utils/nickname";
 import { transformOk } from "@utils/transformers";
+import { checkPersonalizationItemExistence } from "@/cdn/personalization/personalization.shared";
 
 export const createUser = async (
     request: FastifyRequest<{ Body: dto.CreateUserRequestPayloadType }>,
@@ -120,11 +121,40 @@ export const updateUserCustomization = async (
     request: FastifyRequest<{ Body: dto.UpdateUserCustomizationRequestPayloadType }>,
     reply: FastifyReply<{ Body: dto.UpdateUserCustomizationRequestPayloadType; Reply: dto.UpdateUserCustomizationReturnType }>
 ) => {
-    const { profileFrameUrl, profileBackgroundUrl } = request.body;
+    const { profileFrameSlug, profileBackgroundSlug } = request.body;
 
-    if (profileFrameUrl === undefined && profileBackgroundUrl === undefined) throw UserErrors.error("user-invalid");
-    if (profileFrameUrl && !isSafeHttpUrl(profileFrameUrl)) throw UserErrors.error("user-invalid");
-    if (profileBackgroundUrl && !isSafeHttpUrl(profileBackgroundUrl)) throw UserErrors.error("user-invalid");
+    if (profileFrameSlug === undefined && profileBackgroundSlug === undefined) {
+        throw UserErrors.error("user-invalid");
+    }
+
+    const [frameExists, backgroundExists] = await Promise.all([
+        profileFrameSlug
+            ? checkPersonalizationItemExistence(
+                request.server.s3,
+                "frame",
+                profileFrameSlug,
+                UserErrors.error("user-storage-error")
+            )
+            : true,
+        profileBackgroundSlug
+            ? checkPersonalizationItemExistence(
+                request.server.s3,
+                "background",
+                profileBackgroundSlug,
+                UserErrors.error("user-storage-error")
+            )
+            : true,
+    ]);
+
+    if (!frameExists) {
+        throw UserErrors.error("user-customization-not-found")
+            .withMessage("profile frame not found");
+    }
+
+    if (!backgroundExists) {
+        throw UserErrors.error("user-customization-not-found")
+            .withMessage("profile background not found");
+    }
 
     const user = await services.updateUserCustomization(
         request.server.pg,
