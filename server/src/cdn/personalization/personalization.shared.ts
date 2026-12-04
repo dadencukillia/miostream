@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { RedisClientPoolType } from "redis";
 
-export const supportedFormats = ["webp", "png", "avif", "gif"] as const;
+export const supportedFormats = ["webp", "png", "jpeg", "gif"] as const;
 
 export interface CDNStorageParams {
   sizes: ("original"|"half"|number)[],

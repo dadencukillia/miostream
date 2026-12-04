@@ -1,5 +1,6 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, NoSuchKey, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 import { CDNStorageParams, personalizationOptions } from "./personalization.shared";
+import sharp from "sharp";
 
 const BUCKET_NAME = "personalization";
 
@@ -193,4 +194,49 @@ export async function removeImagesVariants(
   (await Promise.all(requests)).forEach(e => {
     if (e !== null && e instanceof Error) throw e;
   });
+}
+
+interface GeneratedImage {
+  data: Buffer,
+  manifest: ManifestEntry
+};
+
+export async function generateImageSetManifest(
+  originalImage: Buffer,
+  type: keyof typeof personalizationOptions
+): Promise<GeneratedImage[]> {
+  const opts = personalizationOptions[type];
+  const image = sharp(originalImage, { animated: opts.animated });
+  const metadata = await image.metadata();
+
+  const genArray: Array<Promise<GeneratedImage>> = [];
+
+  opts.sizes.forEach((size: CDNStorageParams["sizes"][number]) => {
+    const realSize = size === "original" ? metadata.width
+      : size === "half" ? Math.floor(metadata.width / 2)
+      : size;
+
+    opts.formats.forEach((format: CDNStorageParams["formats"][number]) => {
+      const realFormat = format === "original" ? metadata.format
+        : format;
+
+      const genPromise = image
+        .resize(realSize)
+        .toFormat(realFormat, {
+          quality: opts.quality
+        })
+        .toBuffer()
+        .then((b): GeneratedImage => ({
+          data: b,
+          manifest: {
+            realFormat, realSize,
+            size, format
+          }
+        }));
+
+      genArray.push(genPromise);
+    });
+  });
+
+  return await Promise.all(genArray);
 }
