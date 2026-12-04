@@ -7,7 +7,7 @@ import { PersonalizationErrors } from "./personalization.errors";
 const requireAdmin = grantAuthMiddleware({ userHasRole: ["admin"] });
 
 const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts: FastifyPluginOptions) => {
-  PersonalizationErrors.setupErrorHandler(fastify);
+  PersonalizationErrors.setupErrorHandler(fastify, [PersonalizationErrors], true, true);
 
   fastify.addContentTypeParser(
     /^image\/.*/,

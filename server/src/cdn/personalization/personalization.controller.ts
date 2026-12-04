@@ -58,11 +58,18 @@ export const putImageController = async (
 
   const typeTyped = type as keyof typeof personalizationOptions;
 
+  const mediaType = request.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+  if (!supportedFormats.some(format => mediaType === `image/${format}`))
+    throw PersonalizationErrors.error("unsupported-image-type");
+  if (!Buffer.isBuffer(request.body))
+    throw PersonalizationErrors.error("invalid-image-body");
+
   const result = await fillImageSet(
     request.server.s3,
     typeTyped,
     slug,
-    Buffer.from(request.body.buffer),
+    request.body,
+    request.server.pg,
     request.server.redis
   );
 

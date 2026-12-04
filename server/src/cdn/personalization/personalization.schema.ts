@@ -74,6 +74,8 @@ export const PutImageSchema: FastifySchema = {
   response: {
     200: PutImageResponse,
     201: PutImageResponse,
+    400: ErrorResponse,
+    415: ErrorResponse,
     500: ErrorResponse,
   }
 };

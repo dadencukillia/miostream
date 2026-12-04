@@ -8,6 +8,8 @@ export const PersonalizationErrors = new ErrorsSet("personalization", {
   "s3-write-storage": [500, "couldn't write into the file storage"],
   "set-not-found": [404, "set is not found"],
   "image-not-found": [404, "image is not found"],
+  "unsupported-image-type": [415, "unsupported image content type"],
+  "invalid-image-body": [400, "expected a binary image body"],
   "invalid-type-name": [400, "invalid personalization type"],
   "invalid-format-name": [400, "unsupported format type"],
   "cant-reset-profile-fields": [500, "profile fields reset failed"],

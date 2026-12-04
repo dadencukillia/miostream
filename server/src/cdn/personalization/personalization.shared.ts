@@ -68,7 +68,7 @@ export const checkPersonalizationItemExistence = async <T extends Error>(
   fallback?: T
 ) => {
   try {
-    return checkItemExistence(s3, type, slug);
+    return await checkItemExistence(s3, type, slug);
   } catch(e) {
     if (fallback) throw fallback;
     throw e;

@@ -1,5 +1,5 @@
 import type { S3Client } from "@aws-sdk/client-s3";
-import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants, generateImageSetManifest, GeneratedImage, setImage, setManifest, removeImage, lockRedis, unlockRedis } from "./personalization.repo";
+import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants, generateImageSetManifest, GeneratedImage, setImage, setManifest, removeImage, withImageSetLock, checkItemExistence } from "./personalization.repo";
 import { CDNStorageParams, personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
 import { Pool } from "pg";
@@ -84,14 +84,14 @@ export async function getImage(
   format: CDNStorageParams["formats"][number],
   size: CDNStorageParams["sizes"][number],
 ): Promise<ImageS3Response|true> {
+  let image;
   try {
-    const image = await getImageCheckETag(s3, etag, type, slug, format, size);
-    if (image === null) throw PersonalizationErrors.error("image-not-found");
-
-    return image;
+    image = await getImageCheckETag(s3, etag, type, slug, format, size);
   } catch(e) {
-    throw PersonalizationErrors.error("s3-read-storage");
+    throw PersonalizationErrors.error("s3-read-storage").withDetails(e);
   }
+  if (image === null) throw PersonalizationErrors.error("image-not-found");
+  return image;
 }
 
 export async function fillImageSet(
@@ -99,14 +99,13 @@ export async function fillImageSet(
   type: keyof typeof personalizationOptions,
   slug: string,
   originalImage: Buffer,
-  redis?: RedisClientPoolType,
+  db: Pool,
+  redis: RedisClientPoolType,
 ): Promise<{
   created: boolean,
   variants: PutImageResponseType["variants"]
 }> {
-  const lockId = redis ? await lockRedis(redis, type, slug) : null;
-
-  try {
+  return withImageSetLock(db, redis, type, slug, async renew => {
     let images: GeneratedImage[] = [];
     try {
       images = await generateImageSetManifest(originalImage, type);
@@ -123,14 +122,16 @@ export async function fillImageSet(
       throw PersonalizationErrors.error("s3-read-storage").withDetails(e);
     }
 
-    try {
-      await Promise.all(images.map(async image => {
-        return setImage(s3, type, slug, image.manifest.format, image.manifest.size, image.mimetype, image.data);
-      }));
-    } catch(e) {
-      throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
+    for (const image of images) {
+      await renew();
+      try {
+        await setImage(s3, type, slug, image.manifest.format, image.manifest.size, image.mimetype, image.data);
+      } catch(e) {
+        throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
+      }
     }
 
+    await renew();
     try {
       await setManifest(s3, type, slug, images.map(v => v.manifest));
     } catch(e) {
@@ -144,9 +145,10 @@ export async function fillImageSet(
 
     if (prevManifest) {
       try {
-        await Promise.all(prevManifest.filter(e => {
-          return images.every(i => i.manifest.format !== e.format || i.manifest.size !== e.size);
-        }).map(v => removeImage(s3, type, slug, v.format, v.size)));
+        for (const entry of prevManifest) {
+          if (images.every(i => i.manifest.format !== entry.format || i.manifest.size !== entry.size))
+            await removeImage(s3, type, slug, entry.format, entry.size);
+        }
       } catch(e) {
         throw PersonalizationErrors.error("couldnt-clear-vestiges").withDetails(e);
       }
@@ -161,9 +163,7 @@ export async function fillImageSet(
         variants
       };
     }
-  } finally {
-    if (lockId && redis) await unlockRedis(redis, type, slug, lockId);
-  }
+  });
 }
 
 export async function removeImageSet(
@@ -173,25 +173,19 @@ export async function removeImageSet(
   type: keyof typeof personalizationOptions,
   slug: string,
 ) {
-  const lockId = await lockRedis(redis, type, slug);
+  return withImageSetLock(db, redis, type, slug, async () => {
+    let setFound;
+    try {
+      setFound = await checkItemExistence(s3, type, slug);
+    } catch(e) {
+      throw PersonalizationErrors.error("s3-read-storage").withDetails(e);
+    }
+    if (!setFound) throw PersonalizationErrors.error("set-not-found");
 
-  try {
     try {
       await personalizationOptions[type].onDelete(slug, db, redis);
     } catch(e) {
       throw PersonalizationErrors.error("cant-reset-profile-fields").withDetails(e);
-    }
-
-    let setFound = false;
-    try {
-      const manifest = await removeManifest(s3, type, slug);
-      if (manifest !== null) setFound = true;
-    } catch(e) {
-      throw PersonalizationErrors.error("set-manifest-remove-failed").withDetails(e);
-    }
-
-    if (!setFound) {
-      throw PersonalizationErrors.error("set-not-found");
     }
 
     try {
@@ -199,7 +193,11 @@ export async function removeImageSet(
     } catch(e) {
       throw PersonalizationErrors.error("set-images-remove-failed").withDetails(e);
     }
-  } finally {
-    await unlockRedis(redis, type, slug, lockId);
-  }
+
+    try {
+      await removeManifest(s3, type, slug);
+    } catch(e) {
+      throw PersonalizationErrors.error("set-manifest-remove-failed").withDetails(e);
+    }
+  });
 }

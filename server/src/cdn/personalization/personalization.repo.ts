@@ -1,4 +1,5 @@
-import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, NoSuchKey, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
+import type { Pool } from "pg";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, NotFound, NoSuchKey, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 import { CDNStorageParams, personalizationOptions } from "./personalization.shared";
 import sharp from "sharp";
 import { randomUUID } from "node:crypto";
@@ -72,6 +73,47 @@ export const unlockRedis = async (redis: RedisClientPoolType, type: string, slug
     }
   }
 };
+
+// The database lock serializes S3 mutations even if the Redis lease expires
+// while a request is in flight. Both PUT and DELETE must take it.
+export async function withImageSetLock<T>(
+  db: Pool, redis: RedisClientPoolType, type: string, slug: string,
+  action: (renew: () => Promise<void>) => Promise<T>
+): Promise<T> {
+  const key = redisLockKey(type, slug);
+  const client = await db.connect();
+  let discard = true;
+  try {
+    await client.query("BEGIN");
+    try {
+      const lock = await client.query("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS acquired", [key]);
+      if (!lock.rows[0].acquired) throw PersonalizationErrors.error("race-condition-conflict");
+      const owner = await lockRedis(redis, type, slug);
+      const renew = async () => {
+        let renewed;
+        try {
+          renewed = await redis.eval(
+            'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("expire", KEYS[1], ARGV[2]) else return 0 end',
+            { keys: [key], arguments: [owner, String(FALLBACK_LOCK_TIME_SECONDS)] }
+          );
+        } catch (e) {
+          throw PersonalizationErrors.error("unreachable-redis-storage").withDetails(e);
+        }
+        if (renewed !== 1) throw PersonalizationErrors.error("race-condition-conflict");
+      };
+      try {
+        return await action(renew);
+      } finally {
+        await unlockRedis(redis, type, slug, owner);
+      }
+    } finally {
+      await client.query("ROLLBACK");
+      discard = false;
+    }
+  } finally {
+    client.release(discard);
+  }
+}
 
 export function generateVariants(
   type: keyof typeof personalizationOptions
@@ -153,7 +195,7 @@ export async function setImage(
   mimetype: string,
   content: Buffer,
 ) {
-  s3.send(new PutObjectCommand({
+  return s3.send(new PutObjectCommand({
     Bucket: BUCKET_NAME,
     Key: generateImageName(type, slug, format, size),
     ACL: "public-read",
@@ -200,10 +242,16 @@ export async function getImageCheckETag(
   format: CDNStorageParams["formats"][number],
   size: CDNStorageParams["sizes"][number],
 ): Promise<ImageS3Response|true|null> {
-  const object = await s3.send(new HeadObjectCommand({
-    Bucket: BUCKET_NAME,
-    Key: generateImageName(type, slug, format, size),
-  }));
+  let object;
+  try {
+    object = await s3.send(new HeadObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: generateImageName(type, slug, format, size),
+    }));
+  } catch (e) {
+    if (e instanceof NotFound || e instanceof NoSuchKey) return null;
+    throw e;
+  }
 
   if (etag && object.ETag === etag) {
     return true;
@@ -317,7 +365,7 @@ export const checkItemExistence = async (
       Key: generateManifestName(type as keyof typeof personalizationOptions, slug)
     }));
   } catch(e) {
-    if (e instanceof NoSuchKey) return false;
+    if (e instanceof NotFound || e instanceof NoSuchKey) return false;
     throw e;
   }
 
