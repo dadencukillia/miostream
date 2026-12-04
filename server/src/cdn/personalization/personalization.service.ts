@@ -1,5 +1,5 @@
 import type { S3Client } from "@aws-sdk/client-s3";
-import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants, generateImageSetManifest, GeneratedImage, setImage, setManifest, removeImage } from "./personalization.repo";
+import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants, generateImageSetManifest, GeneratedImage, setImage, setManifest, removeImage, lockRedis, unlockRedis } from "./personalization.repo";
 import { CDNStorageParams, personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
 import { Pool } from "pg";
@@ -98,64 +98,73 @@ export async function fillImageSet(
   s3: S3Client,
   type: keyof typeof personalizationOptions,
   slug: string,
-  originalImage: Buffer
+  originalImage: Buffer,
+  redis?: RedisClientPoolType,
 ): Promise<{
   created: boolean,
   variants: PutImageResponseType["variants"]
 }> {
-  let images: GeneratedImage[] = [];
-  try {
-    images = await generateImageSetManifest(originalImage, type);
-  } catch(e) {
-    throw PersonalizationErrors.error("couldnt-generate-image-variants").withDetails(e);
-  }
-
-  if (images.length === 0) throw PersonalizationErrors.error("image-doesnt-fit");
-
-  let prevManifest: ManifestEntry[]|null;
-  try {
-    prevManifest = await getManifest(s3, type, slug);
-  } catch(e) {
-    throw PersonalizationErrors.error("s3-read-storage").withDetails(e);
-  }
+  const lockId = redis ? await lockRedis(redis, type, slug) : null;
 
   try {
-    Promise.all(images.map(async image => {
-      return setImage(s3, type, slug, image.manifest.format, image.manifest.size, image.mimetype, image.data);
-    }));
-  } catch(e) {
-    throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
-  }
-
-  try {
-    await setManifest(s3, type, slug, images.map(v => v.manifest));
-  } catch(e) {
-    throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
-  }
-
-  const variants = images.map(v => ({
-    size: v.manifest.realSize,
-    format: v.manifest.format,
-  }));
-
-  if (prevManifest) {
+    let images: GeneratedImage[] = [];
     try {
-      await Promise.all(prevManifest.filter(e => {
-        return images.every(i => i.manifest.format !== e.format || i.manifest.size !== e.size);
-      }).map(v => removeImage(s3, type, slug, v.format, v.size)));
+      images = await generateImageSetManifest(originalImage, type);
     } catch(e) {
-      throw PersonalizationErrors.error("couldnt-clear-vestiges").withDetails(e);
+      throw PersonalizationErrors.error("couldnt-generate-image-variants").withDetails(e);
     }
 
-    return {
-      created: false,
-      variants
-    };
-  } else {
-    return {
-      created: true,
-      variants
-    };
+    if (images.length === 0) throw PersonalizationErrors.error("image-doesnt-fit");
+
+    let prevManifest: ManifestEntry[]|null;
+    try {
+      prevManifest = await getManifest(s3, type, slug);
+    } catch(e) {
+      throw PersonalizationErrors.error("s3-read-storage").withDetails(e);
+    }
+
+    try {
+      Promise.all(images.map(async image => {
+        return setImage(s3, type, slug, image.manifest.format, image.manifest.size, image.mimetype, image.data);
+      }));
+    } catch(e) {
+      throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
+    }
+
+    try {
+      await setManifest(s3, type, slug, images.map(v => v.manifest));
+    } catch(e) {
+      throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
+    }
+
+    const variants = images.map(v => ({
+      size: v.manifest.realSize,
+      format: v.manifest.format,
+    }));
+
+    if (prevManifest) {
+      try {
+        await Promise.all(prevManifest.filter(e => {
+          return images.every(i => i.manifest.format !== e.format || i.manifest.size !== e.size);
+        }).map(v => removeImage(s3, type, slug, v.format, v.size)));
+      } catch(e) {
+        throw PersonalizationErrors.error("couldnt-clear-vestiges").withDetails(e);
+      }
+
+      return {
+        created: false,
+        variants
+      };
+    } else {
+      return {
+        created: true,
+        variants
+      };
+    }
+  } catch(e) {
+    throw e;
+  } finally {
+    if (lockId && redis) unlockRedis(redis, type, slug, lockId);
   }
 }
 
@@ -166,27 +175,35 @@ export async function removeImageSet(
   type: keyof typeof personalizationOptions,
   slug: string,
 ) {
-  try {
-    await personalizationOptions[type].onDelete(slug, db, redis);
-  } catch(e) {
-    throw PersonalizationErrors.error("cant-reset-profile-fields").withDetails(e);
-  }
-
-  let setFound = false;
-  try {
-    const manifest = await removeManifest(s3, type, slug);
-    if (manifest !== null) setFound = true;
-  } catch(e) {
-    throw PersonalizationErrors.error("set-manifest-remove-failed").withDetails(e);
-  }
-
-  if (!setFound) {
-    throw PersonalizationErrors.error("set-not-found");
-  }
+  const lockId = await lockRedis(redis, type, slug);
 
   try {
-    await removeImagesVariants(s3, type, slug);
+    try {
+      await personalizationOptions[type].onDelete(slug, db, redis);
+    } catch(e) {
+      throw PersonalizationErrors.error("cant-reset-profile-fields").withDetails(e);
+    }
+
+    let setFound = false;
+    try {
+      const manifest = await removeManifest(s3, type, slug);
+      if (manifest !== null) setFound = true;
+    } catch(e) {
+      throw PersonalizationErrors.error("set-manifest-remove-failed").withDetails(e);
+    }
+
+    if (!setFound) {
+      throw PersonalizationErrors.error("set-not-found");
+    }
+
+    try {
+      await removeImagesVariants(s3, type, slug);
+    } catch(e) {
+      throw PersonalizationErrors.error("set-images-remove-failed");
+    }
   } catch(e) {
-    throw PersonalizationErrors.error("set-images-remove-failed");
+    throw e;
+  } finally {
+    await unlockRedis(redis, type, slug, lockId);
   }
 }

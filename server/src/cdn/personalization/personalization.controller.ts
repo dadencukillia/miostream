@@ -3,45 +3,8 @@ import type * as dtos from "./personalization.dto";
 import { getTheBestPreferedImageOption, getImage, removeImageSet, fillImageSet } from "./personalization.service";
 import { personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
-import { randomUUID } from "node:crypto";
-import { RedisClientPoolType } from "redis";
 
 const CACHE_CONTROL = `public, max-age=${24 * 60 * 60}`; // 1 day
-const FALLBACK_LOCK_TIME_SECONDS = 30;
-const redisLockKey = (type: string, slug: string) => `lock:personalization:${type}:${slug}`;
-
-// Helpers
-
-const lockRedis = async (redis: RedisClientPoolType, type: string, slug: string): Promise<string> => {
-  const lockId = randomUUID();
-  let result: string|null;
-  try {
-    result = await redis.set(redisLockKey(type, slug), lockId, {
-      EX: FALLBACK_LOCK_TIME_SECONDS,
-      NX: true,
-    });
-  } catch(e) {
-    throw PersonalizationErrors.error("unreachable-redis-storage").withDetails(e);
-  }
-
-  if (result == null) throw PersonalizationErrors.error("race-condition-conflict");
-
-  return lockId;
-}
-
-const unlockRedis = async (redis: RedisClientPoolType, type: string, slug: string, lockId: string) => {
-  for (let i = 3; i > 0; i--) {
-    try {
-      await redis.delEx(redisLockKey(type, slug), {
-        condition: "IFEQ",
-        matchValue: lockId
-      });
-      return;
-    } catch(e) {
-      if (i === 1) throw PersonalizationErrors.error("unreachable-redis-storage").withDetails(e);
-    }
-  }
-};
 
 // Controllers
 
@@ -95,12 +58,13 @@ export const putImageController = async (
 
   const typeTyped = type as keyof typeof personalizationOptions;
 
-  const redis = request.server.redis;
-  const lockId = await lockRedis(redis, type, slug);
-
-  const result = await fillImageSet(request.server.s3, typeTyped, slug, Buffer.from(request.body.buffer));
-
-  await unlockRedis(redis, type, slug, lockId);
+  const result = await fillImageSet(
+    request.server.s3,
+    typeTyped,
+    slug,
+    Buffer.from(request.body.buffer),
+    request.server.redis
+  );
 
   return reply
     .status(result.created ? 201 : 200)
@@ -122,17 +86,12 @@ export const deleteImageController = async (
 
   const typeTyped = type as keyof typeof personalizationOptions;
 
-  const redis = request.server.redis;
-  const lockId = await lockRedis(redis, type, slug);
-
   await removeImageSet(
     request.server.s3,
     request.server.pg,
     request.server.redis,
     typeTyped, slug
   );
-
-  await unlockRedis(redis, type, slug, lockId);
 
   return reply
     .status(204)

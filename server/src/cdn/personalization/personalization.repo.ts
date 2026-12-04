@@ -1,8 +1,13 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, NoSuchKey, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 import { CDNStorageParams, personalizationOptions } from "./personalization.shared";
 import sharp from "sharp";
+import { randomUUID } from "node:crypto";
+import { RedisClientPoolType } from "redis";
+import { PersonalizationErrors } from "./personalization.errors";
 
 const BUCKET_NAME = "personalization";
+const FALLBACK_LOCK_TIME_SECONDS = 30;
+const redisLockKey = (type: string, slug: string) => `lock:personalization:${type}:${slug}`;
 
 export interface ManifestEntry {
   format: CDNStorageParams["formats"][number],
@@ -28,6 +33,45 @@ export const generateManifestName = (
   type: keyof typeof personalizationOptions,
   slug: string
 ) => `${type}.${slug}`;
+
+export const lockRedis = async (redis: RedisClientPoolType, type: string, slug: string): Promise<string> => {
+  const lockId = randomUUID();
+  let result: string|null;
+  try {
+    result = await redis.set(redisLockKey(type, slug), lockId, {
+      EX: FALLBACK_LOCK_TIME_SECONDS,
+      NX: true,
+    });
+  } catch(e) {
+    throw PersonalizationErrors.error("unreachable-redis-storage").withDetails(e);
+  }
+
+  if (result == null) throw PersonalizationErrors.error("race-condition-conflict");
+
+  return lockId;
+}
+
+export const unlockRedis = async (redis: RedisClientPoolType, type: string, slug: string, lockId: string) => {
+  for (let i = 3; i > 0; i--) {
+    try {
+      const releaseScript = `
+        if redis.call("get", KEYS[1]) == ARGV[1] then
+          return redis.call("del", KEYS[1])
+        else
+          return 0
+        end
+      `;
+
+      await redis.eval(releaseScript, {
+        keys: [redisLockKey(type, slug)],
+        arguments: [lockId],
+      });
+      return;
+    } catch(e) {
+      if (i === 1) throw PersonalizationErrors.error("unreachable-redis-storage").withDetails(e);
+    }
+  }
+};
 
 export function generateVariants(
   type: keyof typeof personalizationOptions
@@ -258,4 +302,24 @@ export async function generateImageSetManifest(
   });
 
   return await Promise.all(genArray);
+}
+
+export const checkItemExistence = async (
+  s3: S3Client,
+  type: string,
+  slug: string
+): Promise<boolean> => {
+  if (!Object.hasOwn(personalizationOptions, type)) return false;
+
+  try {
+    await s3.send(new HeadObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: generateManifestName(type as keyof typeof personalizationOptions, slug)
+    }));
+  } catch(e) {
+    if (e instanceof NoSuchKey) return false;
+    throw e;
+  }
+
+  return true;
 }

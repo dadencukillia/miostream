@@ -1,5 +1,7 @@
 import { Pool } from "pg";
 import { RedisClientPoolType } from "redis";
+import { checkItemExistence, lockRedis, unlockRedis } from "./personalization.repo";
+import { HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 export const supportedFormats = ["webp", "png", "jpeg", "gif"] as const;
 
@@ -27,3 +29,49 @@ export const personalizationOptions = {
     onDelete: async (_a, _b, _c) => {}
   }
 } as const satisfies Record<string, CDNStorageParams>;
+
+// Helpers
+
+export const lockRedisPersonalization = async <T extends Error>(
+  redis: RedisClientPoolType,
+  type: string,
+  slug: string,
+  fallback?: T
+): Promise<string> => {
+  try {
+    return await lockRedis(redis, type, slug);
+  } catch(e) {
+    if (fallback) throw fallback;
+    throw e;
+  }
+}
+
+export const unlockRedisPersonalization = async <T extends Error>(
+  redis: RedisClientPoolType,
+  type: string,
+  slug: string,
+  lockId: string,
+  fallback?: T
+): Promise<void> => {
+  try {
+    await unlockRedis(redis, type, slug, lockId);
+  } catch(e) {
+    if (fallback) throw fallback;
+    throw e;
+  }
+}
+
+export const checkPersonalizationItemExistence = async <T extends Error>(
+  s3: S3Client,
+  type: string,
+  slug: string,
+  fallback?: T
+) => {
+  try {
+    return checkItemExistence(s3, type, slug);
+  } catch(e) {
+    if (fallback) throw fallback;
+    throw e;
+  }
+
+}
