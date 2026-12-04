@@ -1,5 +1,5 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, NoSuchKey, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
-import { CDNStorageParams, personalizationOptions } from "./personalization.plugin";
+import { CDNStorageParams, personalizationOptions } from "./personalization.shared";
 
 const BUCKET_NAME = "personalization";
 

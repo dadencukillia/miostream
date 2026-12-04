@@ -1,9 +1,7 @@
-import type { FastifyBaseLogger } from "fastify";
 import type { S3Client } from "@aws-sdk/client-s3";
-import { setImage, removeImagesSet, getImageCheckETag, getManifest, ManifestEntry, ImageS3Response } from "./personalization.repo";
-import { CDNStorageParams, personalizationOptions, supportedFormats } from "./personalization.plugin";
+import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response } from "./personalization.repo";
+import { CDNStorageParams, personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
-import { AuthErrors } from "@/api/auth/auth.errors";
 
 // Services
 

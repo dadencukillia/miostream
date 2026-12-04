@@ -2,7 +2,7 @@ import { Type } from "typebox";
 import type { FastifySchema } from "fastify";
 import { ErrorResponse } from "@lib/errorsCollection";
 import { StringEnum } from "@utils/types";
-import { personalizationOptions, supportedFormats } from "./personalization.plugin";
+import { personalizationOptions, supportedFormats } from "./personalization.shared";
 
 const CDN_TAG = "CDN";
 
@@ -27,7 +27,7 @@ export const ImageRequestParams = Type.Object({
     examples: [ "beach-wars" ],
     minLength: 1,
     maxLength: 255,
-    pattern: /^[-a-z]+$/
+    pattern: "^[-a-z]+$"
   }),
 }, { additionalProperties: false });
 

@@ -1,8 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import "@context";
 import type * as dtos from "./personalization.dto";
 import { getTheBestPreferedImageOption, getImage } from "./personalization.service";
-import { personalizationOptions, supportedFormats } from "./personalization.plugin";
+import { personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
 
 const CACHE_CONTROL = `public, max-age=${24 * 60 * 60}`; // 1 day

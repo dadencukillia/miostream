@@ -1,6 +1,6 @@
 import { ErrorsSet } from "@lib/errorsCollection";
 
-export const PersonalizationErrors = new ErrorsSet("avatar", {
+export const PersonalizationErrors = new ErrorsSet("personalization", {
   "unreachable-s3-storage": [500, "couldn't reach the file storage"],
   "s3-read-storage": [500, "couldn't read the file storage"],
   "set-not-found": [404, "set is not found"],
