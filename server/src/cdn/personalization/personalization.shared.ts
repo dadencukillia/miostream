@@ -15,14 +15,14 @@ export const personalizationOptions = {
   frame: {
     sizes: [384, "original"], // 384 is avatar size multiplied by 1.5
     formats: ["webp"],
-    quality: 0.9,
+    quality: 90,
     animated: true,
     onDelete: async (_a, _b, _c) => {}
   },
   background: {
     sizes: ["original", 1920, 1280, 640],
     formats: ["webp"],
-    quality: 0.9,
+    quality: 90,
     animated: true,
     onDelete: async (_a, _b, _c) => {}
   }

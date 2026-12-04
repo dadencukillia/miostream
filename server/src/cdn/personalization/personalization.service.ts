@@ -1,9 +1,10 @@
 import type { S3Client } from "@aws-sdk/client-s3";
-import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants } from "./personalization.repo";
+import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants, generateImageSetManifest, GeneratedImage, setImage, setManifest } from "./personalization.repo";
 import { CDNStorageParams, personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
 import { Pool } from "pg";
 import { RedisClientPoolType } from "redis";
+import { PutImageResponseType } from "./personalization.dto";
 
 // Services
 
@@ -91,6 +92,41 @@ export async function getImage(
   } catch(e) {
     throw PersonalizationErrors.error("s3-read-storage");
   }
+}
+
+export async function fillImageSet(
+  s3: S3Client,
+  type: keyof typeof personalizationOptions,
+  slug: string,
+  originalImage: Buffer
+): Promise<PutImageResponseType["variants"]> {
+  let images: GeneratedImage[] = [];
+  try {
+    images = await generateImageSetManifest(originalImage, type);
+  } catch(e) {
+    throw PersonalizationErrors.error("couldnt-generate-image-variants").withDetails(e);
+  }
+
+  if (images.length === 0) throw PersonalizationErrors.error("image-doesnt-fit");
+
+  try {
+    Promise.all(images.map(async image => {
+      return setImage(s3, type, slug, image.manifest.format, image.manifest.size, image.mimetype, image.data);
+    }));
+  } catch(e) {
+    throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
+  }
+
+  try {
+    await setManifest(s3, type, slug, images.map(v => v.manifest));
+  } catch(e) {
+    throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
+  }
+
+  return images.map(v => ({
+    size: v.manifest.realSize,
+    format: v.manifest.format,
+  }));
 }
 
 export async function removeImageSet(

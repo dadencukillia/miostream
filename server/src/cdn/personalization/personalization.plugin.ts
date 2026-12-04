@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyPluginAsync, FastifyPluginOptions } from "fastify";
+import type { FastifyInstance, FastifyPluginAsync, FastifyPluginOptions, FastifyRequest } from "fastify";
 import * as schemas from "./personalization.schema";
 import * as controllers from "./personalization.controller";
 import { grantAuthMiddleware } from "@/api/auth/auth.middleware";
@@ -8,6 +8,14 @@ const requireAdmin = grantAuthMiddleware({ userHasRole: ["admin"] });
 
 const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts: FastifyPluginOptions) => {
   PersonalizationErrors.setupErrorHandler(fastify);
+
+  fastify.addContentTypeParser(
+    /^image\/.*/,
+    { parseAs: "buffer" },
+    async (_request: FastifyRequest, body: Buffer) => {
+      return body;
+    },
+  );
 
   fastify.get('/:type/:slug', { schema: schemas.GetImageSchema }, controllers.getImageController);
   fastify.put('/:type/:slug', { schema: schemas.PutImageSchema, preHandler: requireAdmin }, controllers.putImageController);

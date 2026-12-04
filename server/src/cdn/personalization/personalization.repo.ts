@@ -52,7 +52,7 @@ export async function setManifest(
   slug: string,
   records: ManifestEntry[]
 ) {
-  s3.send(new PutObjectCommand({
+  return s3.send(new PutObjectCommand({
     Bucket: BUCKET_NAME,
     Key: generateManifestName(type, slug),
     ACL: "public-read",
@@ -107,7 +107,6 @@ export async function setImage(
   format: CDNStorageParams["formats"][number],
   size: CDNStorageParams["sizes"][number],
   mimetype: string,
-  realWidth: number,
   content: Buffer,
 ) {
   s3.send(new PutObjectCommand({
@@ -115,9 +114,6 @@ export async function setImage(
     Key: generateImageName(type, slug, format, size),
     ACL: "public-read",
     ContentType: mimetype,
-    Metadata: {
-      imageWidth: realWidth.toString()
-    },
     Body: content
   }));
 }
@@ -196,8 +192,9 @@ export async function removeImagesVariants(
   });
 }
 
-interface GeneratedImage {
+export interface GeneratedImage {
   data: Buffer,
+  mimetype: string,
   manifest: ManifestEntry
 };
 
@@ -216,25 +213,28 @@ export async function generateImageSetManifest(
       : size === "half" ? Math.floor(metadata.width / 2)
       : size;
 
+    if (realSize > metadata.width) return;
+
     opts.formats.forEach((format: CDNStorageParams["formats"][number]) => {
       const realFormat = format === "original" ? metadata.format
         : format;
 
-      const genPromise = image
+      const imageTransform = image
+        .clone()
         .resize(realSize)
         .toFormat(realFormat, {
           quality: opts.quality
         })
         .toBuffer()
         .then((b): GeneratedImage => ({
-          data: b,
           manifest: {
-            realFormat, realSize,
-            size, format
-          }
+            realFormat, realSize, size, format
+          },
+          data: b,
+          mimetype: `image/${realFormat}`
         }));
 
-      genArray.push(genPromise);
+      genArray.push(imageTransform);
     });
   });
 

@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type * as dtos from "./personalization.dto";
-import { getTheBestPreferedImageOption, getImage, removeImageSet } from "./personalization.service";
+import { getTheBestPreferedImageOption, getImage, removeImageSet, fillImageSet } from "./personalization.service";
 import { personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
 
@@ -51,12 +51,18 @@ export const putImageController = async (
 ) => {
   const { type, slug } = request.params;
 
-  return reply
-    .send({
-      ok: false,
-      message: "",
-      error: "not-implemented"
-    });
+  if (!Object.getOwnPropertyNames(personalizationOptions).includes(type))
+    throw PersonalizationErrors.error("invalid-type-name");
+
+  const typeTyped = type as keyof typeof personalizationOptions;
+
+  const variants = await fillImageSet(request.server.s3, typeTyped, slug, Buffer.from(request.body.buffer));
+
+  return reply.send({
+    ok: true,
+    url: `/cdn/personalization/${type}/${slug}`,
+    variants
+  });
 };
 
 export const deleteImageController = async (

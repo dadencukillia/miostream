@@ -40,20 +40,17 @@ export const PutImageResponse = Type.Object({
     description: "URL to view the stored image",
     examples: ["/cdn/personalization/frame/beach-wars"]
   }),
-  format: Type.Array(
-    Type.String(),
-    {
+  variants: Type.Array(Type.Object({
+    format: Type.String({
       description: "Available image formats",
       examples: ["webp", "png"]
-    }
-  ),
-  sizes: Type.Array(
-    Type.Number({ minimum: 1 }),
-    {
+    }),
+    size: Type.Number({
+      minimum: 1,
       description: "Available image sizes",
       examples: [1920, 1280, 640]
-    }
-  )
+    }),
+  }))
 });
 
 export const GetImageSchema: FastifySchema = {
