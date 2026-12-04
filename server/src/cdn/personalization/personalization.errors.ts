@@ -13,4 +13,5 @@ export const PersonalizationErrors = new ErrorsSet("personalization", {
   "set-images-remove-failed": [500, "set images remove failed"],
   "couldnt-generate-image-variants": [500, "couldn't generate image variants"],
   "image-doesnt-fit": [500, "image is too small or doesn't fit into this personalization type"],
+  "couldnt-clear-vestiges": [500, "vestige images clearing failed"]
 });

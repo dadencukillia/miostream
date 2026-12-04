@@ -56,13 +56,15 @@ export const putImageController = async (
 
   const typeTyped = type as keyof typeof personalizationOptions;
 
-  const variants = await fillImageSet(request.server.s3, typeTyped, slug, Buffer.from(request.body.buffer));
+  const result = await fillImageSet(request.server.s3, typeTyped, slug, Buffer.from(request.body.buffer));
 
-  return reply.send({
-    ok: true,
-    url: `/cdn/personalization/${type}/${slug}`,
-    variants
-  });
+  return reply
+    .status(result.created ? 201 : 200)
+    .send({
+      ok: true,
+      url: `/cdn/personalization/${type}/${slug}`,
+      variants: result.variants
+    });
 };
 
 export const deleteImageController = async (

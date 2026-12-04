@@ -1,5 +1,5 @@
 import type { S3Client } from "@aws-sdk/client-s3";
-import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants, generateImageSetManifest, GeneratedImage, setImage, setManifest } from "./personalization.repo";
+import { getImageCheckETag, getManifest, ManifestEntry, ImageS3Response, removeManifest, removeImagesVariants, generateImageSetManifest, GeneratedImage, setImage, setManifest, removeImage } from "./personalization.repo";
 import { CDNStorageParams, personalizationOptions, supportedFormats } from "./personalization.shared";
 import { PersonalizationErrors } from "./personalization.errors";
 import { Pool } from "pg";
@@ -99,7 +99,10 @@ export async function fillImageSet(
   type: keyof typeof personalizationOptions,
   slug: string,
   originalImage: Buffer
-): Promise<PutImageResponseType["variants"]> {
+): Promise<{
+  created: boolean,
+  variants: PutImageResponseType["variants"]
+}> {
   let images: GeneratedImage[] = [];
   try {
     images = await generateImageSetManifest(originalImage, type);
@@ -108,6 +111,13 @@ export async function fillImageSet(
   }
 
   if (images.length === 0) throw PersonalizationErrors.error("image-doesnt-fit");
+
+  let prevManifest: ManifestEntry[]|null;
+  try {
+    prevManifest = await getManifest(s3, type, slug);
+  } catch(e) {
+    throw PersonalizationErrors.error("s3-read-storage").withDetails(e);
+  }
 
   try {
     Promise.all(images.map(async image => {
@@ -123,10 +133,30 @@ export async function fillImageSet(
     throw PersonalizationErrors.error("s3-write-storage").withDetails(e);
   }
 
-  return images.map(v => ({
+  const variants = images.map(v => ({
     size: v.manifest.realSize,
     format: v.manifest.format,
   }));
+
+  if (prevManifest) {
+    try {
+      await Promise.all(prevManifest.filter(e => {
+        return images.every(i => i.manifest.format !== e.format || i.manifest.size !== e.size);
+      }).map(v => removeImage(s3, type, slug, v.format, v.size)));
+    } catch(e) {
+      throw PersonalizationErrors.error("couldnt-clear-vestiges").withDetails(e);
+    }
+
+    return {
+      created: false,
+      variants
+    };
+  } else {
+    return {
+      created: true,
+      variants
+    };
+  }
 }
 
 export async function removeImageSet(

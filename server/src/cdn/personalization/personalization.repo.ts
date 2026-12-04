@@ -168,6 +168,25 @@ export async function getImageCheckETag(
   return getImage(s3, type, slug, format, size);
 }
 
+export async function removeImage(
+  s3: S3Client,
+  type: keyof typeof personalizationOptions,
+  slug: string,
+  format: CDNStorageParams["formats"][number],
+  size: CDNStorageParams["sizes"][number],
+) {
+  try {
+    await s3.send(new DeleteObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: generateImageName(type, slug, format, size),
+    }));
+    return null;
+  } catch(e) {
+    if (e instanceof NoSuchKey) return null;
+    throw e;
+  }
+}
+
 export async function removeImagesVariants(
   s3: S3Client,
   type: keyof typeof personalizationOptions,
