@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import type { RedisClientPoolType } from "redis";
 import type {
 	AnimeType,
 	AnimeListFilterType,
@@ -31,6 +32,21 @@ import {
     GetAnimesByIdsRow,
 } from "@sqlc/animes_sql";
 import { addOutboxMeilisearchPutTask, animeSearchQuery } from "./meili.repo";
+import {
+	ANIME_CACHE_JITTER_RATIO,
+	ANIME_CACHE_VERSION_KEY,
+	ANIME_DETAIL_TTL_SECONDS,
+	ANIME_LIST_TTL_SECONDS,
+	ANIME_NEGATIVE_TTL_SECONDS,
+	animeCacheKeys,
+	bumpAnimeCacheVersion,
+} from "./anime.cache";
+import {
+	cacheGetJson,
+	cacheGetJsonEntry,
+	cacheGetVersion,
+	cacheSetJson,
+} from "@utils/cache";
 
 function handleDbError(error: unknown): never {
 	const dbError = error as {
@@ -45,26 +61,6 @@ function handleDbError(error: unknown): never {
 
 		if (detail.includes("slug")) {
 			throw AnimeErrors.error("anime-already-exists").withMessage("anime with this slug already exists");
-		}
-		if (detail.includes("mal_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this MAL ID already exists",
-			);
-		}
-		if (detail.includes("anilist_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this AniList ID already exists",
-			);
-		}
-		if (detail.includes("hikka_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this Hikka ID already exists",
-			);
-		}
-		if (detail.includes("imdb_id")) {
-			throw AnimeErrors.error("anime-already-exists").withMessage(
-				"anime with this IMDb ID already exists",
-			);
 		}
 
 		throw AnimeErrors.error("anime-already-exists").withMessage(
@@ -97,10 +93,7 @@ const uniqueGenres = (genres: GenreType[] | undefined): GenreType[] => [
 
 const NULLABLE_ANIME_FIELDS = {
 	coverId: "cover_id",
-	malId: "mal_id",
-	anilistId: "anilist_id",
-	hikkaId: "hikka_id",
-	imdbId: "imdb_id",
+	score: "score",
 	yearReleased: "year_released",
 	ageRestriction: "age_restriction",
 	animeStatus: "anime_status",
@@ -109,6 +102,7 @@ const NULLABLE_ANIME_FIELDS = {
 export async function listAnimes(
 	db: Pool,
 	query: ListAnimesRequestQueriesType,
+	redis?: RedisClientPoolType,
 ): Promise<AnimeListType> {
 	const page = query.page ?? 1;
 	const limit = query.limit ?? 20;
@@ -123,10 +117,15 @@ export async function listAnimes(
 		offset: (page - 1) * limit,
 	};
 
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = animeCacheKeys.list(version, filter);
+	const cached = await cacheGetJson<AnimeListType>(redis, cacheKey);
+	if (cached !== null) return cached;
+
 	const { items, total } = await repoListAnimes(db, filter)
 		.catch(handleDbError);
 
-	return {
+	const result: AnimeListType = {
 		items: items.map((item) => toAnimeModel(item)),
 		pagination: {
 			page,
@@ -135,25 +134,93 @@ export async function listAnimes(
 			total_pages: total === 0 ? 0 : Math.ceil(total / limit),
 		},
 	};
+
+	await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_LIST_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
+	return result;
 }
 
-export async function getAnime(db: Pool, animeId: string): Promise<AnimeType> {
+export async function getAnime(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<AnimeType> {
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = animeCacheKeys.detailById(version, animeId);
+	const cached = await cacheGetJsonEntry<AnimeType | null>(redis, cacheKey);
+	if (cached.hit) {
+		if (cached.value === null) throw AnimeErrors.error("anime-not-found");
+		return cached.value;
+	}
+
 	const anime = await repoGetAnimeById(db, animeId).catch(handleDbError);
-	if (!anime) throw AnimeErrors.error("anime-not-found");
+	if (!anime) {
+		await cacheSetJson(
+			redis,
+			cacheKey,
+			null,
+			ANIME_NEGATIVE_TTL_SECONDS,
+			ANIME_CACHE_JITTER_RATIO,
+		);
+		throw AnimeErrors.error("anime-not-found");
+	}
 
-	return toAnimeModel(anime);
+	const result = toAnimeModel(anime);
+	await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_DETAIL_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
+	return result;
 }
 
-export async function getAnimeBySlug(db: Pool, slug: string): Promise<AnimeType> {
-	const anime = await repoGetAnimeBySlug(db, slug).catch(handleDbError);
-	if (!anime) throw AnimeErrors.error("anime-not-found");
+export async function getAnimeBySlug(
+	db: Pool,
+	slug: string,
+	redis?: RedisClientPoolType,
+): Promise<AnimeType> {
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = animeCacheKeys.detailBySlug(version, slug);
+	const cached = await cacheGetJsonEntry<AnimeType | null>(redis, cacheKey);
+	if (cached.hit) {
+		if (cached.value === null) throw AnimeErrors.error("anime-not-found");
+		return cached.value;
+	}
 
-	return toAnimeModel(anime);
+	const anime = await repoGetAnimeBySlug(db, slug).catch(handleDbError);
+	if (!anime) {
+		await cacheSetJson(
+			redis,
+			cacheKey,
+			null,
+			ANIME_NEGATIVE_TTL_SECONDS,
+			ANIME_CACHE_JITTER_RATIO,
+		);
+		throw AnimeErrors.error("anime-not-found");
+	}
+
+	const result = toAnimeModel(anime);
+	await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_DETAIL_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
+	return result;
 }
 
 export async function createAnime(
 	db: Pool,
 	data: CreateAnimeRequestPayloadType,
+	redis?: RedisClientPoolType,
 ): Promise<AnimeType> {
 	const anime = await repoCreateAnime(db, {
 		slug: data.slug,
@@ -163,10 +230,7 @@ export async function createAnime(
 		animeDescription: data.animeDescription ?? "",
 		coverId: null,
 		productionStudio: data.productionStudio ?? "",
-		malId: data.malId ?? null,
-		anilistId: data.anilistId ?? null,
-		hikkaId: data.hikkaId ?? null,
-		imdbId: data.imdbId ?? null,
+		score: data.score ?? null,
 		yearReleased: data.yearReleased ?? null,
 		avgEpisodeDuration: data.avgEpisodeDuration ?? 0,
 		episodesCount: data.episodesCount ?? 0,
@@ -180,6 +244,7 @@ export async function createAnime(
 
 	if (!anime) throw AnimeErrors.error("anime-not-created");
 
+	await bumpAnimeCacheVersion(redis);
 	return toAnimeModel(anime);
 }
 
@@ -187,6 +252,7 @@ export async function updateAnime(
 	db: Pool,
 	animeId: string,
 	data: UpdateAnimeRequestPayloadType,
+	redis?: RedisClientPoolType,
 ): Promise<AnimeType> {
 	const existing = await repoGetAnimeById(db, animeId)
 		.catch(handleDbError);
@@ -207,10 +273,7 @@ export async function updateAnime(
 	if (data.productionStudio !== undefined) {
 		patch.productionStudio = data.productionStudio;
 	}
-	if (data.malId !== undefined) patch.malId = data.malId;
-	if (data.anilistId !== undefined) patch.anilistId = data.anilistId;
-	if (data.hikkaId !== undefined) patch.hikkaId = data.hikkaId;
-	if (data.imdbId !== undefined) patch.imdbId = data.imdbId;
+	if (data.score !== undefined) patch.score = data.score;
 	if (data.yearReleased !== undefined) {
 		patch.yearReleased = data.yearReleased;
 	}
@@ -232,25 +295,44 @@ export async function updateAnime(
 		.catch(handleDbError);
 	if (!anime) throw AnimeErrors.error("anime-not-found");
 
+	await bumpAnimeCacheVersion(redis);
 	return toAnimeModel(anime);
 }
 
-export async function setAnimeCover(db: Pool, animeId: string): Promise<void> {
+export async function setAnimeCover(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<void> {
 	const updated = await repoUpdateAnime(db, animeId, { coverId: animeId })
 		.catch(handleDbError);
 	if (!updated) throw AnimeErrors.error("anime-not-found");
+
+	await bumpAnimeCacheVersion(redis);
 }
 
-export async function deleteAnimeCover(db: Pool, animeId: string): Promise<void> {
+export async function deleteAnimeCover(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<void> {
 	const updated = await repoUpdateAnime(db, animeId, { coverId: null })
 		.catch(handleDbError);
 	if (!updated) throw AnimeErrors.error("anime-not-found");
+
+	await bumpAnimeCacheVersion(redis);
 }
 
-export async function deleteAnime(db: Pool, animeId: string): Promise<void> {
+export async function deleteAnime(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<void> {
 	const updated = await updateAnimeAvailableById(db, { animeId, available: false })
 		.catch(handleDbError);
 	if (!updated) throw AnimeErrors.error("anime-not-found");
+
+	await bumpAnimeCacheVersion(redis);
 }
 
 export async function getAnimesCountByStatus(db: Pool) {
@@ -327,10 +409,7 @@ export interface CreateAnimeRecord {
 	animeDescription: string;
 	coverId: string | null;
 	productionStudio: string;
-	malId: number | null;
-	anilistId: number | null;
-	hikkaId: string | null;
-	imdbId: string | null;
+	score: number | null;
 	yearReleased: number | null;
 	avgEpisodeDuration: number;
 	episodesCount: number;
@@ -413,10 +492,7 @@ async function repoCreateAnime(
 			animeDescription: input.animeDescription,
 			coverId: input.coverId,
 			productionStudio: input.productionStudio,
-			malId: input.malId === null ? null : String(input.malId),
-			anilistId: input.anilistId === null ? null : String(input.anilistId),
-			hikkaId: input.hikkaId,
-			imdbId: input.imdbId,
+			score: input.score,
 			yearReleased: input.yearReleased,
 			avgEpisodeDuration: input.avgEpisodeDuration,
 			episodesCount: input.episodesCount,
@@ -458,10 +534,7 @@ async function repoUpdateAnime(
 			nullFields,
 			coverId: patch.coverId ?? null,
 			productionStudio: patch.productionStudio ?? null,
-			malId: patch.malId === undefined || patch.malId === null ? null : String(patch.malId),
-			anilistId: patch.anilistId === undefined || patch.anilistId === null ? null : String(patch.anilistId),
-			hikkaId: patch.hikkaId ?? null,
-			imdbId: patch.imdbId ?? null,
+			score: patch.score ?? null,
 			yearReleased: patch.yearReleased ?? null,
 			avgEpisodeDuration: patch.avgEpisodeDuration ?? null,
 			episodesCount: patch.episodesCount ?? null,

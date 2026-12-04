@@ -1,4 +1,11 @@
-import { RedisClientPoolType } from "redis";
+import type { RedisClientPoolType } from "redis";
+import {
+	ANIME_CACHE_JITTER_RATIO,
+	ANIME_EXTERNAL_SCORE_TTL_SECONDS,
+	ANIME_NEGATIVE_TTL_SECONDS,
+	animeCacheKeys,
+} from "./anime.cache";
+import { cacheGetJsonEntry, cacheSetJson } from "@utils/cache";
 
 const anilistQuery = `
 query Media($idMal: Int) {
@@ -112,61 +119,39 @@ export async function scoreByMalID(malId: number|bigint): Promise<number|null> {
 }
 
 /**
- * Use random score provider to get anime score value, applies redis caching to decrease API calls count.
+ * Uses a random score provider to get an anime score and caches the result
+ * with Redis using the cache-aside pattern.
+ *
+ * A positive result is cached for a few hours; a missing score is cached for a
+ * short time to protect external APIs from repeated requests for the same
+ * unknown anime. The optional `fetchScore` argument exists so the cache layer
+ * can be tested without making network calls.
  *
  * @param malId - MyAnimeList Anime ID.
+ * @param redis - Optional Redis client. Without it the function reads directly
+ *                from the external provider.
+ * @param fetchScore - Score provider, defaults to `scoreByMalID`.
  *
  * @returns score if anime has it or null if anime is not exist or anime hasn't any score.
  */
-export async function redisCacheScoreByMalID(malId: number|bigint, redis: RedisClientPoolType): Promise<number|null> {
-  const redisScoreKey = `score:anime:${malId}`;
-  const redisScoreLastUpdateKey = `scoreUpdate:anime:${malId}`;
+export async function redisCacheScoreByMalID(
+  malId: number|bigint,
+  redis?: RedisClientPoolType,
+  fetchScore: (malId: number|bigint) => Promise<number|null> = scoreByMalID,
+): Promise<number|null> {
+  const cacheKey = animeCacheKeys.externalScoreByMalId(malId);
+  const cached = await cacheGetJsonEntry<number | null>(redis, cacheKey);
 
-  // Get cached value and cache update time
+  if (cached.hit) return cached.value;
 
-  const [cacheUpdateTime, cachedScore] = await redis
-    .multi()
-    .get(redisScoreLastUpdateKey)
-    .get(redisScoreKey)
-    .execTyped();
+  const score = await fetchScore(malId);
+  await cacheSetJson(
+    redis,
+    cacheKey,
+    score,
+    score === null ? ANIME_NEGATIVE_TTL_SECONDS : ANIME_EXTERNAL_SCORE_TTL_SECONDS,
+    ANIME_CACHE_JITTER_RATIO,
+  );
 
-  if (cacheUpdateTime === undefined || cachedScore === undefined)
-    throw new Error("Unexpected redis behavior, no all union values");
-
-  if (cachedScore === null || cacheUpdateTime === null) {
-    // Cache not found
-
-    // Get a new value from API
-    const apiScore = await scoreByMalID(malId);
-
-    // Put in cache (without waiting)
-    redis
-      .multi()
-      .set(redisScoreLastUpdateKey, Date.now())
-      .set(redisScoreKey, JSON.stringify(apiScore))
-      .exec()
-      .catch(e => console.error(e));
-
-    return apiScore;
-  } else {
-    // Cache was found
-
-    // Try renew cache or pass
-    (async () => {
-      const renewTimeMs = 10 * 24 * 60 * 60 * 1_000; // 10 days
-      const renewProbability = (Date.now() - parseInt(cacheUpdateTime)) / renewTimeMs;
-
-      if (Math.random() < renewProbability) {
-        await scoreByMalID(malId).then(score => {
-          return redis
-            .multi()
-            .set(redisScoreKey, JSON.stringify(score))
-            .set(redisScoreLastUpdateKey, Date.now())
-            .exec();
-        });
-      }
-    })().catch(e => console.error(e));
-
-    return JSON.parse(cachedScore);
-  }
+  return score;
 }

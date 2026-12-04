@@ -2,7 +2,7 @@ import { generateTransformer } from "@lib/modelTransformer";
 import type {
 	AgeRestrictionType,
 	AnimeFormatType,
-	AnimeSearchResponseType,
+	AnimeSearchResponseItemType,
 	AnimeStatusType,
 	GenreType,
 } from "./anime.dto";
@@ -34,8 +34,9 @@ const toAnimeStatus = (value: string | null): AnimeStatusType | null =>
 const toAnimeFormat = (value: string): AnimeFormatType =>
 	includes(ANIME_FORMATS, value) ? (value as AnimeFormatType) : "other";
 
-const toExternalId = (value: string | null): string | null =>
-	value === null ? null : value.trim() || null;
+// score is stored as REAL in DB; normalize to number|null
+const toScore = (value: number | null): number | null =>
+	value === null || Number.isNaN(value) ? null : value;
 
 const toGenres = (values: string[] | null): GenreType[] =>
 	(values ?? []).filter((value): value is GenreType => includes(GENRES, value));
@@ -43,10 +44,7 @@ const toGenres = (values: string[] | null): GenreType[] =>
 export type AnimeTransformInput = {
 	animeId: string;
 	coverId: string | null;
-	hikkaId: string | null;
-	imdbId: string | null;
-	malId: string | null;
-	anilistId: string | null;
+	score: number | null;
 	ageRestriction: string | null;
 	animeStatus: string | null;
 	animeFormat: string;
@@ -57,10 +55,7 @@ export const toAnimeModel = generateTransformer({
 	delete: ["coverId"],
 	map: (row: AnimeTransformInput) => ({
 		coverUrl: toCoverUrl(row.animeId),
-		hikkaId: toExternalId(row.hikkaId),
-		imdbId: toExternalId(row.imdbId),
-		malId: row.malId === null ? null : Number(row.malId),
-		anilistId: row.anilistId === null ? null : Number(row.anilistId),
+		score: toScore(row.score),
 		ageRestriction: toAgeRestriction(row.ageRestriction),
 		animeStatus: toAnimeStatus(row.animeStatus),
 		animeFormat: toAnimeFormat(row.animeFormat),
@@ -81,7 +76,7 @@ export type AnimeTransformSearchResultInput = {
   animeFormat: string;
 };
 
-export type AnimeTransformSearchResultOutput = AnimeSearchResponseType[number];
+export type AnimeTransformSearchResultOutput = AnimeSearchResponseItemType;
 
 export const toAnimeSearchModel = <T extends AnimeTransformSearchResultInput>(input: T): AnimeTransformSearchResultOutput => {
   return {
