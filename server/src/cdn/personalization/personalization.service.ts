@@ -124,7 +124,7 @@ export async function fillImageSet(
     }
 
     try {
-      Promise.all(images.map(async image => {
+      await Promise.all(images.map(async image => {
         return setImage(s3, type, slug, image.manifest.format, image.manifest.size, image.mimetype, image.data);
       }));
     } catch(e) {
@@ -161,10 +161,8 @@ export async function fillImageSet(
         variants
       };
     }
-  } catch(e) {
-    throw e;
   } finally {
-    if (lockId && redis) unlockRedis(redis, type, slug, lockId);
+    if (lockId && redis) await unlockRedis(redis, type, slug, lockId);
   }
 }
 
@@ -199,10 +197,8 @@ export async function removeImageSet(
     try {
       await removeImagesVariants(s3, type, slug);
     } catch(e) {
-      throw PersonalizationErrors.error("set-images-remove-failed");
+      throw PersonalizationErrors.error("set-images-remove-failed").withDetails(e);
     }
-  } catch(e) {
-    throw e;
   } finally {
     await unlockRedis(redis, type, slug, lockId);
   }
