@@ -31,8 +31,8 @@ RETURNING
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -58,8 +58,8 @@ export interface CreateUserRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -87,8 +87,8 @@ export async function createUser(client: Client, args: CreateUserArgs): Promise<
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -123,8 +123,8 @@ WITH inserted AS (
         "timezone",
         "streak_start_date",
         "last_watch_date",
-        "profile_frame_url",
-        "profile_background_url",
+        "profile_frame_slug",
+        "profile_background_slug",
         "user_role",
         "user_status",
         "created_at",
@@ -141,8 +141,8 @@ SELECT
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -160,8 +160,8 @@ SELECT
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -190,8 +190,8 @@ export interface GetOrCreateUserByGoogleIdRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -219,8 +219,8 @@ export async function getOrCreateUserByGoogleId(client: Client, args: GetOrCreat
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -240,8 +240,8 @@ SELECT
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -265,8 +265,8 @@ export interface GetUserByIdRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -294,8 +294,8 @@ export async function getUserById(client: Client, args: GetUserByIdArgs): Promis
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -316,8 +316,8 @@ SELECT
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -343,8 +343,8 @@ export interface GetUserByEmailOrNicknameRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -373,8 +373,8 @@ export async function getUserByEmailOrNickname(client: Client, args: GetUserByEm
         timezone: row[8],
         streakStartDate: row[9],
         lastWatchDate: row[10],
-        profileFrameUrl: row[11],
-        profileBackgroundUrl: row[12],
+        profileFrameSlug: row[11],
+        profileBackgroundSlug: row[12],
         userRole: row[13],
         userStatus: row[14],
         createdAt: row[15],
@@ -394,8 +394,8 @@ SELECT
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -419,8 +419,8 @@ export interface GetUserByNicknameRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -448,8 +448,8 @@ export async function getUserByNickname(client: Client, args: GetUserByNicknameA
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -469,8 +469,8 @@ SELECT
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -494,8 +494,8 @@ export interface GetUserByEmailRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -523,8 +523,8 @@ export async function getUserByEmail(client: Client, args: GetUserByEmailArgs): 
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -544,8 +544,8 @@ SELECT
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -569,8 +569,8 @@ export interface GetUserByGoogleIdRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -598,8 +598,8 @@ export async function getUserByGoogleId(client: Client, args: GetUserByGoogleIdA
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -656,8 +656,8 @@ RETURNING
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -682,8 +682,8 @@ export interface UpdateUserProfileRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -711,8 +711,8 @@ export async function updateUserProfile(client: Client, args: UpdateUserProfileA
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -723,13 +723,13 @@ export async function updateUserProfile(client: Client, args: UpdateUserProfileA
 export const updateUserCustomizationQuery = `-- name: UpdateUserCustomization :one
 UPDATE public.users 
 SET 
-    "profile_frame_url" = CASE 
-        WHEN 'profile_frame_url' = ANY($1::text[]) THEN NULL
-        ELSE COALESCE($2::text, profile_frame_url)
+    "profile_frame_slug" = CASE 
+        WHEN 'profile_frame_slug' = ANY($1::text[]) THEN NULL
+        ELSE COALESCE($2::text, profile_frame_slug)
     END,
-    "profile_background_url" = CASE 
-        WHEN 'profile_background_url' = ANY($1::text[]) THEN NULL
-        ELSE COALESCE($3::text, profile_background_url)
+    "profile_background_slug" = CASE 
+        WHEN 'profile_background_slug' = ANY($1::text[]) THEN NULL
+        ELSE COALESCE($3::text, profile_background_slug)
     END,
     "updated_at" = now()
 WHERE "user_id" = $4::uuid
@@ -744,8 +744,8 @@ RETURNING
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -753,8 +753,8 @@ RETURNING
 
 export interface UpdateUserCustomizationArgs {
     nullFields: string[];
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userId: string;
 }
 
@@ -769,8 +769,8 @@ export interface UpdateUserCustomizationRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -780,7 +780,7 @@ export interface UpdateUserCustomizationRow {
 export async function updateUserCustomization(client: Client, args: UpdateUserCustomizationArgs): Promise<UpdateUserCustomizationRow | null> {
     const result = await client.query({
         text: updateUserCustomizationQuery,
-        values: [args.nullFields, args.profileFrameUrl, args.profileBackgroundUrl, args.userId],
+        values: [args.nullFields, args.profileFrameSlug, args.profileBackgroundSlug, args.userId],
         rowMode: "array"
     });
     if (result.rows.length !== 1) {
@@ -798,8 +798,8 @@ export async function updateUserCustomization(client: Client, args: UpdateUserCu
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -862,8 +862,8 @@ RETURNING
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -891,8 +891,8 @@ export interface UpdateUserStreakRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -920,8 +920,8 @@ export async function updateUserStreak(client: Client, args: UpdateUserStreakArg
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -946,8 +946,8 @@ RETURNING
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -969,8 +969,8 @@ export interface UpdateUserStatusRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -998,8 +998,8 @@ export async function updateUserStatus(client: Client, args: UpdateUserStatusArg
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -1024,8 +1024,8 @@ RETURNING
     "timezone",
     "streak_start_date",
     "last_watch_date",
-    "profile_frame_url",
-    "profile_background_url",
+    "profile_frame_slug",
+    "profile_background_slug",
     "user_role",
     "user_status",
     "created_at",
@@ -1047,8 +1047,8 @@ export interface UpdateUserRoleRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -1076,8 +1076,8 @@ export async function updateUserRole(client: Client, args: UpdateUserRoleArgs): 
         timezone: row[7],
         streakStartDate: row[8],
         lastWatchDate: row[9],
-        profileFrameUrl: row[10],
-        profileBackgroundUrl: row[11],
+        profileFrameSlug: row[10],
+        profileBackgroundSlug: row[11],
         userRole: row[12],
         userStatus: row[13],
         createdAt: row[14],
@@ -1114,7 +1114,7 @@ export async function deleteUserById(client: Client, args: DeleteUserByIdArgs): 
 }
 
 export const selectUserByIdQuery = `-- name: SelectUserById :one
-SELECT user_id, nickname, full_name, email, google_id, bio, password_hash, max_streak, timezone, streak_start_date, last_watch_date, profile_frame_url, profile_background_url, user_role, user_status, created_at, updated_at, avatar_id
+SELECT user_id, nickname, full_name, email, google_id, bio, password_hash, max_streak, timezone, streak_start_date, last_watch_date, user_role, user_status, created_at, updated_at, avatar_id, profile_frame_slug, profile_background_slug
 FROM public.users
 WHERE "id" = $1::uuid
 LIMIT 1`;
@@ -1135,13 +1135,13 @@ export interface SelectUserByIdRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
     updatedAt: Date;
     avatarId: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
 }
 
 export async function selectUserById(client: Client, args: SelectUserByIdArgs): Promise<SelectUserByIdRow | null> {
@@ -1166,13 +1166,13 @@ export async function selectUserById(client: Client, args: SelectUserByIdArgs): 
         timezone: row[8],
         streakStartDate: row[9],
         lastWatchDate: row[10],
-        profileFrameUrl: row[11],
-        profileBackgroundUrl: row[12],
-        userRole: row[13],
-        userStatus: row[14],
-        createdAt: row[15],
-        updatedAt: row[16],
-        avatarId: row[17]
+        userRole: row[11],
+        userStatus: row[12],
+        createdAt: row[13],
+        updatedAt: row[14],
+        avatarId: row[15],
+        profileFrameSlug: row[16],
+        profileBackgroundSlug: row[17]
     };
 }
 
@@ -1229,8 +1229,8 @@ RETURNING
     u."timezone",
     u."streak_start_date",
     u."last_watch_date",
-    u."profile_frame_url",
-    u."profile_background_url",
+    u."profile_frame_slug",
+    u."profile_background_slug",
     u."user_role",
     u."user_status",
     u."created_at",
@@ -1253,8 +1253,8 @@ export interface UpdateUserAvatarReturningOldRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -1283,8 +1283,8 @@ export async function updateUserAvatarReturningOld(client: Client, args: UpdateU
         timezone: row[8],
         streakStartDate: row[9],
         lastWatchDate: row[10],
-        profileFrameUrl: row[11],
-        profileBackgroundUrl: row[12],
+        profileFrameSlug: row[11],
+        profileBackgroundSlug: row[12],
         userRole: row[13],
         userStatus: row[14],
         createdAt: row[15],
