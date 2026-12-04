@@ -63,6 +63,7 @@ export const GetImageSchema: FastifySchema = {
   querystring: GetImageRequestQueries,
   response: {
     200: ImageBinaryData,
+    304: Type.Null(),
     404: ErrorResponse,
     500: ErrorResponse,
   }

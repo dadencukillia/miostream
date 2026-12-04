@@ -1,6 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import "@context";
 import type * as dtos from "./personalization.dto";
+import { getTheBestPreferedImageOption, getImage } from "./personalization.service";
+import { personalizationOptions, supportedFormats } from "./personalization.plugin";
+import { PersonalizationErrors } from "./personalization.errors";
 
 const CACHE_CONTROL = `public, max-age=${24 * 60 * 60}`; // 1 day
 
@@ -9,11 +12,38 @@ export const getImageController = async (
   reply: FastifyReply<{ Params: dtos.ImageRequestParamsType, Querystring: dtos.GetImageRequestQueriesType, Reply: dtos.GetImageReturnType }>
 ) => {
   const { type, slug } = request.params;
+  const { format, width } = request.query;
+  const etag = request.headers["if-none-match"] ?? "";
+
+  if (!Object.getOwnPropertyNames(personalizationOptions).includes(type))
+    throw PersonalizationErrors.error("invalid-type-name");
+
+  const typeTyped = type as keyof typeof personalizationOptions;
+
+  if (format && !supportedFormats.includes(format))
+    throw PersonalizationErrors.error("invalid-format-name");
+
+  const formatTyped = format as typeof supportedFormats|undefined;
+
+  const bestOption = await getTheBestPreferedImageOption(
+    request.server.s3, typeTyped, slug, formatTyped, width
+  );
+
+  const image = await getImage(request.server.s3, etag, typeTyped, slug, bestOption.format, bestOption.size);
+
+  if (image === true) {
+    return reply
+      .header("cache-control", CACHE_CONTROL)
+      .header("etag", etag)
+      .status(304)
+      .send(null);
+  }
 
   return reply
-    .header("content-type", "image/webp")
+    .header("content-type", image.mimetype)
     .header("cache-control", CACHE_CONTROL)
-    .send(Buffer.of());
+    .header("etag", image.etag)
+    .send(Buffer.from(image.body));
 };
 
 export const putImageController = async (

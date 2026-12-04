@@ -6,6 +6,6 @@ export type GetImageRequestQueriesType = Static<typeof schemas.GetImageRequestQu
 export type ImageRequestParamsType = Static<typeof schemas.ImageRequestParams>;
 export type ImageBinaryDataType = Buffer;
 export type PutImageResponseType = Static<typeof schemas.PutImageResponse>;
-export type GetImageReturnType = ImageBinaryDataType|ErrorResponseReturnType;
+export type GetImageReturnType = null|ImageBinaryDataType|ErrorResponseReturnType;
 export type PutImageReturnType = PutImageResponseType|ErrorResponseReturnType;
 export type DeleteImageReturnType = null|ErrorResponseReturnType;

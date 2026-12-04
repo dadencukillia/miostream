@@ -1,6 +1,10 @@
 import { ErrorsSet } from "@lib/errorsCollection";
 
-export const AvatarErrors = new ErrorsSet("avatar", {
+export const PersonalizationErrors = new ErrorsSet("avatar", {
   "unreachable-s3-storage": [500, "couldn't reach the file storage"],
-  "avatar-not-found": [404, "avatar is not found"],
+  "s3-read-storage": [500, "couldn't read the file storage"],
+  "set-not-found": [404, "set is not found"],
+  "image-not-found": [404, "image is not found"],
+  "invalid-type-name": [400, "invalid personalization type"],
+  "invalid-format-name": [400, "unsupported format type"],
 });

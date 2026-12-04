@@ -3,13 +3,14 @@ import { CDNStorageParams, personalizationOptions } from "./personalization.plug
 
 const BUCKET_NAME = "personalization";
 
-interface ManifestEntry {
-  format: string,
+export interface ManifestEntry {
+  format: CDNStorageParams["formats"][number],
   size: CDNStorageParams["sizes"][number],
-  realSize: number
+  realSize: number,
+  realFormat: string
 }
 
-interface ImageS3Response {
+export interface ImageS3Response {
   etag: string,
   body: Uint8Array,
   mimetype: string
@@ -63,7 +64,7 @@ export async function getManifest(
   s3: S3Client,
   type: keyof typeof personalizationOptions,
   slug: string
-): Promise<ManifestEntry|null> {
+): Promise<ManifestEntry[]|null> {
   try {
     const response = await s3.send(new GetObjectCommand({
       Bucket: BUCKET_NAME,
@@ -147,7 +148,7 @@ export async function getImageCheckETag(
     Key: generateImageName(type, slug, format, size),
   }));
 
-  if (object.ETag === etag) {
+  if (etag && object.ETag === etag) {
     return true;
   }
 
