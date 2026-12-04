@@ -33,8 +33,17 @@ import {
 } from "@sqlc/animes_sql";
 import { addOutboxMeilisearchPutTask, animeSearchQuery } from "./meili.repo";
 import {
-	cacheBumpVersion,
+	ANIME_CACHE_JITTER_RATIO,
+	ANIME_CACHE_VERSION_KEY,
+	ANIME_DETAIL_TTL_SECONDS,
+	ANIME_LIST_TTL_SECONDS,
+	ANIME_NEGATIVE_TTL_SECONDS,
+	animeCacheKeys,
+	bumpAnimeCacheVersion,
+} from "./anime.cache";
+import {
 	cacheGetJson,
+	cacheGetJsonEntry,
 	cacheGetVersion,
 	cacheSetJson,
 } from "@utils/cache";
@@ -90,37 +99,6 @@ const NULLABLE_ANIME_FIELDS = {
 	animeStatus: "anime_status",
 } as const;
 
-const ANIME_CACHE_TTL_SECONDS = 300;
-const ANIME_CACHE_VERSION_TTL_SECONDS = 86_400;
-
-const animeCacheVersionKey = (): string => "cache:anime:ver";
-
-const animeIdCacheKey = (animeId: string, version: string): string =>
-	`cache:anime:id:${animeId}:v${version}`;
-
-const animeSlugCacheKey = (slug: string, version: string): string =>
-	`cache:anime:slug:${slug}:v${version}`;
-
-const animeListCacheKey = (
-	filter: AnimeListFilterType,
-	version: string,
-): string => {
-	const available = filter.available === null
-		? "all"
-		: filter.available
-			? "true"
-			: "false";
-
-	return `cache:anime:list:v${version}:${filter.genre ?? "all"}:${filter.status ?? "all"}:${filter.format ?? "all"}:${filter.year ?? "all"}:${available}:${filter.sort}:${filter.limit}:${filter.offset}`;
-};
-
-const bumpAnimeCacheVersion = (redis?: RedisClientPoolType): Promise<void> =>
-	cacheBumpVersion(
-		redis,
-		animeCacheVersionKey(),
-		ANIME_CACHE_VERSION_TTL_SECONDS,
-	);
-
 export async function listAnimes(
 	db: Pool,
 	query: ListAnimesRequestQueriesType,
@@ -139,8 +117,8 @@ export async function listAnimes(
 		offset: (page - 1) * limit,
 	};
 
-	const version = await cacheGetVersion(redis, animeCacheVersionKey());
-	const cacheKey = animeListCacheKey(filter, version);
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = animeCacheKeys.list(version, filter);
 	const cached = await cacheGetJson<AnimeListType>(redis, cacheKey);
 	if (cached !== null) return cached;
 
@@ -157,7 +135,13 @@ export async function listAnimes(
 		},
 	};
 
-	await cacheSetJson(redis, cacheKey, result, ANIME_CACHE_TTL_SECONDS);
+	await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_LIST_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
 	return result;
 }
 
@@ -166,16 +150,34 @@ export async function getAnime(
 	animeId: string,
 	redis?: RedisClientPoolType,
 ): Promise<AnimeType> {
-	const version = await cacheGetVersion(redis, animeCacheVersionKey());
-	const cacheKey = animeIdCacheKey(animeId, version);
-	const cached = await cacheGetJson<AnimeType>(redis, cacheKey);
-	if (cached !== null) return cached;
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = animeCacheKeys.detailById(version, animeId);
+	const cached = await cacheGetJsonEntry<AnimeType | null>(redis, cacheKey);
+	if (cached.hit) {
+		if (cached.value === null) throw AnimeErrors.error("anime-not-found");
+		return cached.value;
+	}
 
 	const anime = await repoGetAnimeById(db, animeId).catch(handleDbError);
-	if (!anime) throw AnimeErrors.error("anime-not-found");
+	if (!anime) {
+		await cacheSetJson(
+			redis,
+			cacheKey,
+			null,
+			ANIME_NEGATIVE_TTL_SECONDS,
+			ANIME_CACHE_JITTER_RATIO,
+		);
+		throw AnimeErrors.error("anime-not-found");
+	}
 
 	const result = toAnimeModel(anime);
-	await cacheSetJson(redis, cacheKey, result, ANIME_CACHE_TTL_SECONDS);
+	await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_DETAIL_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
 	return result;
 }
 
@@ -184,16 +186,34 @@ export async function getAnimeBySlug(
 	slug: string,
 	redis?: RedisClientPoolType,
 ): Promise<AnimeType> {
-	const version = await cacheGetVersion(redis, animeCacheVersionKey());
-	const cacheKey = animeSlugCacheKey(slug, version);
-	const cached = await cacheGetJson<AnimeType>(redis, cacheKey);
-	if (cached !== null) return cached;
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = animeCacheKeys.detailBySlug(version, slug);
+	const cached = await cacheGetJsonEntry<AnimeType | null>(redis, cacheKey);
+	if (cached.hit) {
+		if (cached.value === null) throw AnimeErrors.error("anime-not-found");
+		return cached.value;
+	}
 
 	const anime = await repoGetAnimeBySlug(db, slug).catch(handleDbError);
-	if (!anime) throw AnimeErrors.error("anime-not-found");
+	if (!anime) {
+		await cacheSetJson(
+			redis,
+			cacheKey,
+			null,
+			ANIME_NEGATIVE_TTL_SECONDS,
+			ANIME_CACHE_JITTER_RATIO,
+		);
+		throw AnimeErrors.error("anime-not-found");
+	}
 
 	const result = toAnimeModel(anime);
-	await cacheSetJson(redis, cacheKey, result, ANIME_CACHE_TTL_SECONDS);
+	await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_DETAIL_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
 	return result;
 }
 
