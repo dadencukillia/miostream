@@ -1,5 +1,5 @@
-import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify";
-import rateLimit from "@fastify/rate-limit";
+import Fastify, { FastifyRequest, type FastifyInstance, type FastifyPluginAsync } from "fastify";
+import rateLimit, { errorResponseBuilderContext, RateLimitPluginOptions } from "@fastify/rate-limit";
 import connector, { type Connection } from "@lib/connector";
 import { ErrorsCollection, rateLimitErrorResponse } from "@lib/errorsCollection";
 import { TRUST_PROXY } from "@config";
@@ -75,10 +75,10 @@ const defaultWebServerConfiguration: Required<WebServerConfiguration> = {
   port: 8080
 }
 
-const rateLimitConfiguration = {
+const rateLimitConfiguration: RateLimitPluginOptions = {
   max: 100,
   timeWindow: "1 minute",
-} as const;
+};
 
 const serverErrors = new ErrorsCollection("server");
 
@@ -165,19 +165,21 @@ export class FastifyWebServer {
   public async _fastifyRegisterModules(fastify: FastifyInstance) {
     serverErrors.setupErrorHandler(fastify, [], true, true);
 
-    await fastify.register(rateLimit, {
-      ...rateLimitConfiguration,
-      errorResponseBuilder: (_request, context) => ({
-        statusCode: 429,
-        ...rateLimitErrorResponse(`rate limit exceeded, retry in ${context.after}`),
-      }),
-    });
-
     for (const module of this._modules) {
       await fastify.register(module.plugin, {
         prefix: module.endpoint
       });
     }
+  }
+
+  public async _fastifyAddConstraints(fastify: FastifyInstance) {
+    return await fastify.register(rateLimit, {
+      ...rateLimitConfiguration,
+      errorResponseBuilder: (_request: FastifyRequest, context: errorResponseBuilderContext) => ({
+        statusCode: 429,
+        ...rateLimitErrorResponse(`rate limit exceeded, retry in ${context.after}`),
+      }),
+    });
   }
 
   /**
@@ -209,6 +211,7 @@ export class FastifyWebServer {
   public async run() {
     const fastify = this._pureFastifyInstance();
     await this._fastifyRegisterConnections(fastify);
+    await this._fastifyAddConstraints(fastify);
     await this._fastifyRegisterModules(fastify);
     await this._fastifyRun(fastify);
   }
