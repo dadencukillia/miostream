@@ -23,6 +23,10 @@ const animeRow = [
 	"Description",
 	null,
 	"Studio",
+	"101",
+	"202",
+	"hikka-1",
+	"tt1234567",
 	8.5,
 	2020,
 	24,
@@ -32,6 +36,29 @@ const animeRow = [
 	"tv",
 	true,
 	["action"],
+];
+
+const animeReturningRow = [
+	animeId,
+	slug,
+	"Назва",
+	"Title",
+	"Original",
+	"Description",
+	"Studio",
+	"101",
+	"202",
+	"hikka-1",
+	"tt1234567",
+	2020,
+	24,
+	12,
+	"pg13",
+	"finished",
+	"tv",
+	true,
+	null,
+	8.5,
 ];
 
 type QueryConfig = { text: string; values?: unknown[]; rowMode?: string };
@@ -55,10 +82,11 @@ function fakeDb(options: FakeDbOptions = {}): FakeDb {
 			case "GetAnimeById":
 				return { rows: options.getAnimeByIdRows ?? [animeRow] };
 			case "GetAnimeBySlug":
+				return { rows: [animeRow] };
 			case "CreateAnime":
 			case "UpdateAnimeById":
 			case "UpdateAnimeAvailableById":
-				return { rows: [animeRow] };
+				return { rows: [animeReturningRow] };
 			case "CreateAnimeGenres":
 			case "DeleteAnimeGenres":
 			case "AddHTTPOutbox":
@@ -116,6 +144,13 @@ describe("anime service cache", () => {
 
 		expect(countCalls(db, "GetAnimeById")).toBe(1);
 		expect(second).toEqual(first);
+		expect(first).toMatchObject({
+			malId: 101,
+			anilistId: 202,
+			hikkaId: "hikka-1",
+			imdbId: "tt1234567",
+			score: 8.5,
+		});
 
 		const cacheKey = animeCacheKeys.detailById("0", animeId);
 		expect(await redis.exists(cacheKey)).toBe(1);

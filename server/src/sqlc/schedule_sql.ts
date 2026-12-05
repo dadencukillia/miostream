@@ -63,6 +63,10 @@ SELECT
     a.title_original,
     a.cover_id,
     a.production_studio,
+    a.mal_id,
+    a.anilist_id,
+    a.hikka_id,
+    a.imdb_id,
     a.score,
     a.year_released,
     a.avg_episode_duration,
@@ -98,6 +102,10 @@ export interface GetUpcomingEpisodesByDateRow {
     titleOriginal: string;
     coverId: string | null;
     productionStudio: string;
+    malId: string | null;
+    anilistId: string | null;
+    hikkaId: string | null;
+    imdbId: string | null;
     score: number | null;
     yearReleased: number | null;
     avgEpisodeDuration: number;
@@ -126,14 +134,18 @@ export async function getUpcomingEpisodesByDate(client: Client, args: GetUpcomin
             titleOriginal: row[7],
             coverId: row[8],
             productionStudio: row[9],
-            score: row[10],
-            yearReleased: row[11],
-            avgEpisodeDuration: row[12],
-            episodesCount: row[13],
-            ageRestriction: row[14],
-            animeStatus: row[15],
-            animeFormat: row[16],
-            genres: row[17]
+            malId: row[10],
+            anilistId: row[11],
+            hikkaId: row[12],
+            imdbId: row[13],
+            score: row[14],
+            yearReleased: row[15],
+            avgEpisodeDuration: row[16],
+            episodesCount: row[17],
+            ageRestriction: row[18],
+            animeStatus: row[19],
+            animeFormat: row[20],
+            genres: row[21]
         };
     });
 }

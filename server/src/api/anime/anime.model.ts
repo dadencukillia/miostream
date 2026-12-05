@@ -34,6 +34,9 @@ const toAnimeStatus = (value: string | null): AnimeStatusType | null =>
 const toAnimeFormat = (value: string): AnimeFormatType =>
 	includes(ANIME_FORMATS, value) ? (value as AnimeFormatType) : "other";
 
+const toExternalId = (value: string | null): string | null =>
+	value === null ? null : value.trim() || null;
+
 // score is stored as REAL in DB; normalize to number|null
 const toScore = (value: number | null): number | null =>
 	value === null || Number.isNaN(value) ? null : value;
@@ -44,6 +47,10 @@ const toGenres = (values: string[] | null): GenreType[] =>
 export type AnimeTransformInput = {
 	animeId: string;
 	coverId: string | null;
+	malId: string | null;
+	anilistId: string | null;
+	hikkaId: string | null;
+	imdbId: string | null;
 	score: number | null;
 	ageRestriction: string | null;
 	animeStatus: string | null;
@@ -55,6 +62,10 @@ export const toAnimeModel = generateTransformer({
 	delete: ["coverId"],
 	map: (row: AnimeTransformInput) => ({
 		coverUrl: toCoverUrl(row.animeId),
+		malId: row.malId === null ? null : Number(row.malId),
+		anilistId: row.anilistId === null ? null : Number(row.anilistId),
+		hikkaId: toExternalId(row.hikkaId),
+		imdbId: toExternalId(row.imdbId),
 		score: toScore(row.score),
 		ageRestriction: toAgeRestriction(row.ageRestriction),
 		animeStatus: toAnimeStatus(row.animeStatus),
