@@ -68,12 +68,21 @@ describe("user service", () => {
 		});
 
 		const updatedCustom = await service.updateUserCustomization(db, userId, {
-			profileFrameUrl: "https://example.com/frame.webp",
-			profileBackgroundUrl: null,
+			profileFrameSlug: "beach-wars",
+			profileBackgroundSlug: null,
 		});
 
 		expect(updatedCustom).toMatchObject({
-			profileFrameUrl: "https://example.com/frame.webp",
+			profileFrameUrl: "/cdn/personalization/frame/beach-wars",
+			profileBackgroundUrl: null,
+		});
+
+		const clearedCustom = await service.updateUserCustomization(db, userId, {
+			profileFrameSlug: null,
+		});
+
+		expect(clearedCustom).toMatchObject({
+			profileFrameUrl: null,
 			profileBackgroundUrl: null,
 		});
 	});
