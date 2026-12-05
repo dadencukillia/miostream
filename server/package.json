@@ -10,7 +10,8 @@
     "@biomejs/biome": "^2.5.13",
     "@types/bun": "latest",
     "@types/node": "^26.5.1",
-    "@types/pg": "^8.23.1"
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -20,6 +21,7 @@
     "@faker-js/faker": "^10.6.0",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.2",
+    "@fastify/websocket": "^11.3.7",
     "@img/sharp-wasm32": "^0.35.5",
     "@scalar/fastify-api-reference": "^1.78.1",
     "commander": "^15.1.0",
