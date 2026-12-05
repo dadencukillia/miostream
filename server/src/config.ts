@@ -29,6 +29,20 @@ export const REDIS_HOST = process.env.REDIS_HOST ?? "localhost:6379";
 export const RUSTFS_HOST = process.env.RUSTFS_HOST ?? "localhost:9000";
 export const MEILI_HOST = process.env.MEILI_HOST ?? "localhost:7700";
 
+// Reverse proxy
+
+/** Comma-separated IPs/CIDRs of trusted proxies. Defaults to loopback for local Caddy. */
+const trustProxy = process.env.TRUST_PROXY
+	?.split(",")
+	.map(value => value.trim())
+	.filter(Boolean);
+
+if (trustProxy?.some(value => value === "0.0.0.0/0" || value === "::/0")) {
+	throw new Error("TRUST_PROXY must not trust all addresses");
+}
+
+export const TRUST_PROXY = trustProxy?.length ? trustProxy : ["loopback"];
+
 // Secrets
 
 export const DB_PASS = readSecret("DB_PASS", "DB_PASS_FILE", "");
@@ -58,6 +72,7 @@ export const AuthAdjustments = {
 
 	OAUTH_NONCE_COOKIE_NAME: "oauth_nonce",
 	OAUTH_NONCE_MAX_AGE_SECONDS: 10 * 60,
+  OAUTH_PROVIDER_TIMEOUT_SECONDS: 60 * 60, // 1 hour
 
   ACCESS_TOKEN_AGE_SECONDS: 5 * 60,
 

@@ -101,7 +101,7 @@ export const redirectToProvider = async (
         Reply: dto.RedirectToProviderReturnType;
     }>
 ) => {
-    const { url, nonce } = oauthProviderServices.createOAuthAuthorization(request.query.provider);
+    const { url, nonce } = await oauthProviderServices.createOAuthAuthorization(request.server.redis, request.query.provider);
 
     setNonceCookie(reply, nonce, config.AuthAdjustments.OAUTH_NONCE_MAX_AGE_SECONDS);
 
@@ -133,6 +133,7 @@ export const oauthCallback = async (
 
     const { userId } = await oauthProviderServices.authenticateOAuthCallback(
         request.server.pg,
+        request.server.redis,
         state,
         nonce,
         code
@@ -197,17 +198,13 @@ export const logout = async (
         tokenRotationMillis: -1
     });
 
-    try {
-        await deleteSessionById(request.server.pg, { sessionId: sessionId.toString() });
-    } catch (e) {
-        throw AuthErrors
-            .error("auth-db-failed")
-            .withDetails(e);
-    }
+    await sessionServices.deleteSession(
+      request.server.pg,
+      request.server.redis,
+      sessionId.toString()
+    );
 
     setSessionCookie(reply, "", 0);
-
-    // TODO: make denylist in Redis
 
     return redirect();
 }
