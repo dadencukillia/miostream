@@ -1,8 +1,9 @@
 import * as config from "@config";
 import { AuthErrors } from "../auth.errors";
-import { createSession, getSessionById, rotateRefreshToken } from "@sqlc/sessions_sql";
+import { createSession, deleteSessionById, getSessionById, rotateRefreshToken } from "@sqlc/sessions_sql";
 import { Client, Pool } from "pg";
 import { extractSessionToken, generateDBRefreshToken, generateTokens } from "./token.service";
+import { RedisClientPoolType } from "@redis/client";
 
 // Helpers
 
@@ -22,6 +23,8 @@ const unwrapDBNull = async <T>(dbReq: Promise<T | null>): Promise<T> => {
 }
 
 const unwrapDB = async <T>(dbReq: Promise<T | null>): Promise<T> => unwrapDBNull(wrapDBError(dbReq));
+
+export const redisSessionDenyKey = (sessionId: bigint|string) => `denylist:session:${sessionId}`;
 
 // Interfaces
 
@@ -128,6 +131,37 @@ export async function newUserSession(
 	} finally {
 		con.release();
 	}
+}
+
+/**
+ * Closes session, so new access token won't be produced and tokens will be revoked.
+ *
+ * @param dbClient - the database containing session entries.
+ * @param redisClient - the redis storage containing sessions denylist.
+ * @param sessionId - the session's ID to be revoked.
+ */
+export async function deleteSession(
+  dbClient: Pool|Client,
+  redisClient: RedisClientPoolType,
+  sessionId: bigint|string
+) {
+  try {
+    await redisClient.setEx(redisSessionDenyKey(sessionId), config.AuthAdjustments.ACCESS_TOKEN_AGE_SECONDS + 1, "1");
+  } catch(e) {
+    throw AuthErrors
+      .error("auth-couldnt-revoke-access-tokens")
+      .withDetails(e);
+  }
+
+  try {
+    await deleteSessionById(dbClient, { 
+      sessionId: sessionId.toString()
+    });
+  } catch(e) {
+    throw AuthErrors
+      .error("auth-db-failed")
+      .withDetails(e);
+  }
 }
 
 /**

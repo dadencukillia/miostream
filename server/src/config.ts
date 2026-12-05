@@ -72,6 +72,7 @@ export const AuthAdjustments = {
 
 	OAUTH_NONCE_COOKIE_NAME: "oauth_nonce",
 	OAUTH_NONCE_MAX_AGE_SECONDS: 10 * 60,
+  OAUTH_PROVIDER_TIMEOUT_SECONDS: 60 * 60, // 1 hour
 
   ACCESS_TOKEN_AGE_SECONDS: 5 * 60,
 

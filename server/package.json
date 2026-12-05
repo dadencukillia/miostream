@@ -29,6 +29,7 @@
     "meilisearch": "^0.63.0",
     "paseto": "^4.0.1",
     "pg": "^8.23.0",
+    "redis": "^6.4.0",
     "sharp": "^0.35.5",
     "typebox": "^1.1.14",
     "ua-parser-js": "^2.0.10"

@@ -1,9 +1,7 @@
 import {
 	DeleteObjectCommand,
 	GetObjectCommand,
-	HeadObjectCommand,
 	NoSuchKey,
-	NotFound,
 	PutObjectCommand,
 	type S3Client,
 } from "@aws-sdk/client-s3";
@@ -16,24 +14,17 @@ export type PreviewS3Result =
 
 const formatPreviewKey = (previewId: string): string => `${previewId.trim()}.webp`;
 
-const isNotFoundError = (e: any): boolean =>
-	e instanceof NoSuchKey ||
-	e instanceof NotFound ||
-	e?.$metadata?.httpStatusCode === 404;
+const normalizeEtag = (etag: string): string =>
+	etag.trim().replace(/^W\//i, "");
 
-const getPreviewEtag = async (s3: S3Client, previewId: string): Promise<string | null | undefined> => {
-	try {
-		const head = await s3.send(new HeadObjectCommand({
-			Bucket: BUCKET_NAME,
-			Key: formatPreviewKey(previewId),
-		}));
-		return head.ETag;
-	} catch (e) {
-		if (isNotFoundError(e)) {
-			return null;
-		}
-		throw e;
-	}
+const matchesIfNoneMatch = (etag?: string, ifNoneMatch?: string): boolean => {
+	if (!etag || !ifNoneMatch) return false;
+
+	const normalizedEtag = normalizeEtag(etag);
+	return ifNoneMatch
+		.split(",")
+		.map((tag) => normalizeEtag(tag))
+		.some((tag) => tag === "*" || tag === normalizedEtag);
 };
 
 export const setPreviewById = async (
@@ -59,10 +50,16 @@ export const getPreviewById = async (
 		const object = await s3.send(new GetObjectCommand({
 			Bucket: BUCKET_NAME,
 			Key: formatPreviewKey(previewId),
-			IfNoneMatch: ifNoneMatch,
 		}));
 
-		if (ifNoneMatch && object.ETag && object.ETag === ifNoneMatch) {
+		if (matchesIfNoneMatch(object.ETag, ifNoneMatch)) {
+			const stream = object.Body as { cancel?: () => Promise<void>; destroy?: () => void } | undefined;
+			if (typeof stream?.cancel === "function") {
+				await stream.cancel().catch(() => {});
+			} else if (typeof stream?.destroy === "function") {
+				stream.destroy();
+			}
+
 			return { notModified: true, etag: object.ETag };
 		}
 
@@ -74,23 +71,8 @@ export const getPreviewById = async (
 			etag: object.ETag,
 		};
 	} catch (e: any) {
-		if (isNotFoundError(e)) {
+		if (e instanceof NoSuchKey || e?.$metadata?.httpStatusCode === 404) {
 			return null;
-		}
-		if (e?.$metadata?.httpStatusCode === 304 || e?.name === "NotModified") {
-			const etagFromError: string | undefined =
-				e?.ETag ?? e?.$response?.headers?.etag;
-
-			if (etagFromError) {
-				return { notModified: true, etag: etagFromError };
-			}
-
-			const headEtag = await getPreviewEtag(s3, previewId);
-			if (headEtag === null) {
-				return null;
-			}
-
-			return { notModified: true, etag: headEtag };
 		}
 
 		throw e;
