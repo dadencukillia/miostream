@@ -1,9 +1,11 @@
 import type { Pool } from "pg";
+import type { RedisClientPoolType } from "redis";
 import * as scheduleSqlc from "@sqlc/schedule_sql";
 import { ScheduleErrors } from "./schedule.errors";
 import type * as dto from "./schedule.dto";
 import { toUpcomingEpisodeItem } from "./schedule.model";
 import { parseCalendarDateToUtcMs } from "@utils/time";
+import { cacheBumpVersion, cacheGetJson, cacheGetVersion, cacheSetJson } from "@utils/cache";
 
 const DB_INVALID_ID_CODES: readonly string[] = ["22P02", "22003"];
 const DB_INVALID_INPUT_CODES: readonly string[] = ["23514", "22P02", "22003", "22001"];
@@ -14,6 +16,26 @@ const MS_PER_HOUR = 3_600_000;
 const LOWER_TZ_OFFSET_HOURS = 14;
 const UPPER_TZ_OFFSET_HOURS = 12;
 const DAY_HOURS = 24;
+const SCHEDULE_CACHE_TTL_SECONDS = 300;
+const SCHEDULE_CACHE_VERSION_TTL_SECONDS = 86_400;
+
+// A global version key invalidates every cached date after a schedule mutation
+// without scanning Redis for individual date keys.
+const scheduleVersionKey = (): string => "cache:schedule:ver";
+const scheduleDateCacheKey = (date: string, version: string): string =>
+    `cache:schedule:date:${date.trim()}:v${version}`;
+
+const restoreCachedDates = (
+    cached: dto.GetUpcomingEpisodesResponseType
+): dto.GetUpcomingEpisodesResponseType => ({
+    ...cached,
+    items: cached.items.map((item) => ({
+        ...item,
+        episodeDate: item.episodeDate instanceof Date
+            ? item.episodeDate
+            : new Date(item.episodeDate),
+    })),
+});
 
 const resolveUtcWindow = (date: string): { from: Date; to: Date } => {
     const startUtcMs = parseCalendarDateToUtcMs(date.trim());
@@ -30,9 +52,16 @@ const resolveUtcWindow = (date: string): { from: Date; to: Date } => {
 
 export const getUpcomingEpisodes = async (
     client: Pool,
-    query: dto.GetUpcomingEpisodesRequestQueriesType
+    query: dto.GetUpcomingEpisodesRequestQueriesType,
+    redis?: RedisClientPoolType
 ): Promise<dto.GetUpcomingEpisodesResponseType> => {
-    const { from, to } = resolveUtcWindow(query.date);
+    const date = query.date.trim();
+    const { from, to } = resolveUtcWindow(date);
+
+    const version = await cacheGetVersion(redis, scheduleVersionKey());
+    const cacheKey = scheduleDateCacheKey(date, version);
+    const cached = await cacheGetJson<dto.GetUpcomingEpisodesResponseType>(redis, cacheKey);
+    if (cached && Array.isArray(cached.items)) return restoreCachedDates(cached);
 
     let rows: scheduleSqlc.GetUpcomingEpisodesByDateRow[];
 
@@ -42,16 +71,20 @@ export const getUpcomingEpisodes = async (
         throw ScheduleErrors.error("schedule-db-error").withDetails(e);
     }
 
-    return {
+    const result: dto.GetUpcomingEpisodesResponseType = {
         ok: true,
         items: rows.map(toUpcomingEpisodeItem),
     };
+
+    await cacheSetJson(redis, cacheKey, result, SCHEDULE_CACHE_TTL_SECONDS);
+    return result;
 };
 
 export const updateUpcomingEpisode = async (
     client: Pool,
     upcomingEpisodeId: string,
-    data: dto.UpdateUpcomingEpisodeRequestPayloadType
+    data: dto.UpdateUpcomingEpisodeRequestPayloadType,
+    redis?: RedisClientPoolType
 ): Promise<dto.UpcomingEpisodeResponseType> => {
     let updated: scheduleSqlc.UpdateUpcomingEpisodeRow | null;
 
@@ -91,6 +124,8 @@ export const updateUpcomingEpisode = async (
         throw ScheduleErrors.error("schedule-episode-not-found");
     }
 
+    await cacheBumpVersion(redis, scheduleVersionKey(), SCHEDULE_CACHE_VERSION_TTL_SECONDS);
+
     return {
         ok: true,
         upcomingEpisodeId: updated.upcomingEpisodeId,
@@ -102,7 +137,8 @@ export const updateUpcomingEpisode = async (
 
 export const deleteUpcomingEpisode = async (
     client: Pool,
-    upcomingEpisodeId: string
+    upcomingEpisodeId: string,
+    redis?: RedisClientPoolType
 ): Promise<void> => {
     let deleted: scheduleSqlc.DeleteUpcomingEpisodeRow | null;
 
@@ -118,11 +154,14 @@ export const deleteUpcomingEpisode = async (
     if (!deleted) {
         throw ScheduleErrors.error("schedule-episode-not-found");
     }
+
+    await cacheBumpVersion(redis, scheduleVersionKey(), SCHEDULE_CACHE_VERSION_TTL_SECONDS);
 };
 
 export const createUpcomingEpisode = async (
     client: Pool,
-    data: dto.CreateUpcomingEpisodeRequestPayloadType
+    data: dto.CreateUpcomingEpisodeRequestPayloadType,
+    redis?: RedisClientPoolType
 ): Promise<dto.UpcomingEpisodeResponseType> => {
     let created: scheduleSqlc.CreateUpcomingEpisodeRow | null;
 
@@ -153,6 +192,8 @@ export const createUpcomingEpisode = async (
     if (!created) {
         throw ScheduleErrors.error("schedule-db-error");
     }
+
+    await cacheBumpVersion(redis, scheduleVersionKey(), SCHEDULE_CACHE_VERSION_TTL_SECONDS);
 
     return {
         ok: true,
