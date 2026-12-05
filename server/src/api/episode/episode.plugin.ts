@@ -17,7 +17,13 @@ const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts:
       challengeDeadlineSeconds: 10,
       hardLevel: 2,
       scopeSlug: "episode"
-    })
+    }),
+    config: {
+      rateLimit: {
+        max: 15,
+        timeWindow: "1 minute"
+      }
+    }
   }, controllers.getEpisode);
 
   // Staff only restricted endpoints

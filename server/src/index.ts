@@ -39,6 +39,7 @@ program
 
     const fastify = webserver._pureFastifyInstance();
     await webserver._fastifyRegisterConnections(fastify);
+    await webserver._fastifyAddConstraints(fastify);
     await webserver._fastifyRegisterModules(fastify);
 
     if (options.migration) {

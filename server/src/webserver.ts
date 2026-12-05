@@ -1,6 +1,9 @@
-import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify";
+import Fastify, { FastifyRequest, type FastifyInstance, type FastifyPluginAsync } from "fastify";
+import rateLimit, { errorResponseBuilderContext, RateLimitPluginOptions } from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import connector, { type Connection } from "@lib/connector";
+import { ErrorsCollection, rateLimitErrorResponse } from "@lib/errorsCollection";
+import { TRUST_PROXY } from "@config";
 import { PostgresConnection } from "@/connections/pg";
 import { S3Connection } from "@/connections/s3";
 import api from "@/api/api.plugin";
@@ -80,6 +83,13 @@ const defaultWebServerConfiguration: Required<WebServerConfiguration> = {
   port: 8080
 }
 
+const rateLimitConfiguration: RateLimitPluginOptions = {
+  max: 60,
+  timeWindow: "1 minute",
+};
+
+const serverErrors = new ErrorsCollection("server");
+
 // Web server
 
 /**
@@ -131,6 +141,7 @@ export class FastifyWebServer {
     return Fastify({
       logger: true,
       pluginTimeout: 0,
+      trustProxy: TRUST_PROXY,
       ajv: {
         customOptions: {
           unicodeRegExp: true,
@@ -160,6 +171,8 @@ export class FastifyWebServer {
    * @param fastify - The Fastify instance where modules will be registered.
    */
   public async _fastifyRegisterModules(fastify: FastifyInstance) {
+    serverErrors.setupErrorHandler(fastify, [], true, true);
+
     await fastify.register(websocket, {
       options: {
         maxPayload: 64 * 1024, // 64 KiB
@@ -171,6 +184,16 @@ export class FastifyWebServer {
         prefix: module.endpoint
       });
     }
+  }
+
+  public async _fastifyAddConstraints(fastify: FastifyInstance) {
+    return await fastify.register(rateLimit, {
+      ...rateLimitConfiguration,
+      errorResponseBuilder: (_request: FastifyRequest, context: errorResponseBuilderContext) => ({
+        statusCode: 429,
+        ...rateLimitErrorResponse(`rate limit exceeded, retry in ${context.after}`),
+      }),
+    });
   }
 
   /**
@@ -202,6 +225,7 @@ export class FastifyWebServer {
   public async run() {
     const fastify = this._pureFastifyInstance();
     await this._fastifyRegisterConnections(fastify);
+    await this._fastifyAddConstraints(fastify);
     await this._fastifyRegisterModules(fastify);
     await this._fastifyRun(fastify);
   }
