@@ -1292,3 +1292,41 @@ export async function updateUserAvatarReturningOld(client: Client, args: UpdateU
     };
 }
 
+export const clearUsersProfileFrameBySlugQuery = `-- name: ClearUsersProfileFrameBySlug :exec
+UPDATE public.users
+SET
+    "profile_frame_slug" = NULL,
+    "updated_at" = now()
+WHERE "profile_frame_slug" = $1::text`;
+
+export interface ClearUsersProfileFrameBySlugArgs {
+    slug: string;
+}
+
+export async function clearUsersProfileFrameBySlug(client: Client, args: ClearUsersProfileFrameBySlugArgs): Promise<void> {
+    await client.query({
+        text: clearUsersProfileFrameBySlugQuery,
+        values: [args.slug],
+        rowMode: "array"
+    });
+}
+
+export const clearUsersProfileBackgroundBySlugQuery = `-- name: ClearUsersProfileBackgroundBySlug :exec
+UPDATE public.users
+SET
+    "profile_background_slug" = NULL,
+    "updated_at" = now()
+WHERE "profile_background_slug" = $1::text`;
+
+export interface ClearUsersProfileBackgroundBySlugArgs {
+    slug: string;
+}
+
+export async function clearUsersProfileBackgroundBySlug(client: Client, args: ClearUsersProfileBackgroundBySlugArgs): Promise<void> {
+    await client.query({
+        text: clearUsersProfileBackgroundBySlugQuery,
+        values: [args.slug],
+        rowMode: "array"
+    });
+}
+

@@ -416,3 +416,17 @@ RETURNING
     u."user_status",
     u."created_at",
     u."updated_at";
+
+-- name: ClearUsersProfileFrameBySlug :exec
+UPDATE public.users
+SET
+    "profile_frame_slug" = NULL,
+    "updated_at" = now()
+WHERE "profile_frame_slug" = @slug::text;
+
+-- name: ClearUsersProfileBackgroundBySlug :exec
+UPDATE public.users
+SET
+    "profile_background_slug" = NULL,
+    "updated_at" = now()
+WHERE "profile_background_slug" = @slug::text;
