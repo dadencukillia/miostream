@@ -76,7 +76,7 @@ const defaultWebServerConfiguration: Required<WebServerConfiguration> = {
 }
 
 const rateLimitConfiguration: RateLimitPluginOptions = {
-  max: 100,
+  max: 60,
   timeWindow: "1 minute",
 };
 
