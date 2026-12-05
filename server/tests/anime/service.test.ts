@@ -11,7 +11,7 @@ import { getDatabasePool } from "../dbHelper";
 
 const db = getDatabasePool();
 
-test("preserves external ids and score through create, read, and update", async () => {
+test("preserves external ids through create, read, and update", async () => {
   const suffix = crypto.randomUUID();
   const slug = `external-ids-${suffix}`;
   const malId = 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000);
@@ -25,7 +25,6 @@ test("preserves external ids and score through create, read, and update", async 
       anilistId,
       hikkaId: `hikka-${suffix}`,
       imdbId: "tt1234567",
-      score: 8.5,
     });
     animeId = created.animeId;
 
@@ -34,7 +33,6 @@ test("preserves external ids and score through create, read, and update", async 
       anilistId,
       hikkaId: `hikka-${suffix}`,
       imdbId: "tt1234567",
-      score: 8.5,
     });
 
     await expect(getAnime(db, created.animeId)).resolves.toMatchObject({
@@ -42,25 +40,22 @@ test("preserves external ids and score through create, read, and update", async 
       anilistId,
       hikkaId: `hikka-${suffix}`,
       imdbId: "tt1234567",
-      score: 8.5,
     });
     await expect(getAnimeBySlug(db, slug)).resolves.toMatchObject({
       malId,
       anilistId,
-      score: 8.5,
+      hikkaId: `hikka-${suffix}`,
     });
 
     const updated = await updateAnime(db, created.animeId, {
       malId: null,
       imdbId: "tt7654321",
-      score: 9.1,
     });
 
     expect(updated).toMatchObject({
       malId: null,
       anilistId,
       imdbId: "tt7654321",
-      score: 9.1,
     });
   } finally {
     if (animeId) {

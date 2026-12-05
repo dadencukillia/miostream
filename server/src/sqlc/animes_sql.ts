@@ -17,7 +17,6 @@ INSERT INTO public.animes (
     anilist_id,
     hikka_id,
     imdb_id,
-    score,
     year_released,
     avg_episode_duration,
     episodes_count,
@@ -37,16 +36,15 @@ INSERT INTO public.animes (
     $9::bigint,
     $10::text,
     $11::text,
-    $12::real,
+    $12::smallint,
     $13::smallint,
     $14::smallint,
-    $15::smallint,
-    $16::mpaa_rating_enum,
-    $17::anime_status_enum,
-    $18::anime_format_enum,
-    $19::boolean
+    $15::mpaa_rating_enum,
+    $16::anime_status_enum,
+    $17::anime_format_enum,
+    $18::boolean
 )
-RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id, score`;
+RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id`;
 
 export interface CreateAnimeArgs {
     slug: string;
@@ -60,7 +58,6 @@ export interface CreateAnimeArgs {
     anilistId: string | null;
     hikkaId: string | null;
     imdbId: string | null;
-    score: number | null;
     yearReleased: number | null;
     avgEpisodeDuration: number;
     episodesCount: number;
@@ -90,13 +87,12 @@ export interface CreateAnimeRow {
     animeFormat: string;
     available: boolean;
     coverId: string | null;
-    score: number | null;
 }
 
 export async function createAnime(client: Client, args: CreateAnimeArgs): Promise<CreateAnimeRow | null> {
     const result = await client.query({
         text: createAnimeQuery,
-        values: [args.slug, args.titleUa, args.titleEn, args.titleOriginal, args.animeDescription, args.coverId, args.productionStudio, args.malId, args.anilistId, args.hikkaId, args.imdbId, args.score, args.yearReleased, args.avgEpisodeDuration, args.episodesCount, args.ageRestriction, args.animeStatus, args.animeFormat, args.available],
+        values: [args.slug, args.titleUa, args.titleEn, args.titleOriginal, args.animeDescription, args.coverId, args.productionStudio, args.malId, args.anilistId, args.hikkaId, args.imdbId, args.yearReleased, args.avgEpisodeDuration, args.episodesCount, args.ageRestriction, args.animeStatus, args.animeFormat, args.available],
         rowMode: "array"
     });
     if (result.rows.length !== 1) {
@@ -122,8 +118,7 @@ export async function createAnime(client: Client, args: CreateAnimeArgs): Promis
         animeStatus: row[15],
         animeFormat: row[16],
         available: row[17],
-        coverId: row[18],
-        score: row[19]
+        coverId: row[18]
     };
 }
 
@@ -160,7 +155,6 @@ SELECT
     a.anilist_id,
     a.hikka_id,
     a.imdb_id,
-    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
@@ -218,7 +212,6 @@ export interface ListAnimesRow {
     anilistId: string | null;
     hikkaId: string | null;
     imdbId: string | null;
-    score: number | null;
     yearReleased: number | null;
     avgEpisodeDuration: number;
     episodesCount: number;
@@ -249,21 +242,20 @@ export async function listAnimes(client: Client, args: ListAnimesArgs): Promise<
             anilistId: row[9],
             hikkaId: row[10],
             imdbId: row[11],
-            score: row[12],
-            yearReleased: row[13],
-            avgEpisodeDuration: row[14],
-            episodesCount: row[15],
-            ageRestriction: row[16],
-            animeStatus: row[17],
-            animeFormat: row[18],
-            available: row[19],
-            genres: row[20]
+            yearReleased: row[12],
+            avgEpisodeDuration: row[13],
+            episodesCount: row[14],
+            ageRestriction: row[15],
+            animeStatus: row[16],
+            animeFormat: row[17],
+            available: row[18],
+            genres: row[19]
         };
     });
 }
 
 export const getAnimesByIdsQuery = `-- name: GetAnimesByIds :many
-SELECT anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id, score FROM public.animes
+SELECT anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id FROM public.animes
 WHERE anime_id = ANY($1::uuid[])`;
 
 export interface GetAnimesByIdsArgs {
@@ -290,7 +282,6 @@ export interface GetAnimesByIdsRow {
     animeFormat: string;
     available: boolean;
     coverId: string | null;
-    score: number | null;
 }
 
 export async function getAnimesByIds(client: Client, args: GetAnimesByIdsArgs): Promise<GetAnimesByIdsRow[]> {
@@ -319,8 +310,7 @@ export async function getAnimesByIds(client: Client, args: GetAnimesByIdsArgs): 
             animeStatus: row[15],
             animeFormat: row[16],
             available: row[17],
-            coverId: row[18],
-            score: row[19]
+            coverId: row[18]
         };
     });
 }
@@ -381,7 +371,6 @@ SELECT
     a.anilist_id,
     a.hikka_id,
     a.imdb_id,
-    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
@@ -415,7 +404,6 @@ export interface GetAnimeByIdRow {
     anilistId: string | null;
     hikkaId: string | null;
     imdbId: string | null;
-    score: number | null;
     yearReleased: number | null;
     avgEpisodeDuration: number;
     episodesCount: number;
@@ -449,15 +437,14 @@ export async function getAnimeById(client: Client, args: GetAnimeByIdArgs): Prom
         anilistId: row[9],
         hikkaId: row[10],
         imdbId: row[11],
-        score: row[12],
-        yearReleased: row[13],
-        avgEpisodeDuration: row[14],
-        episodesCount: row[15],
-        ageRestriction: row[16],
-        animeStatus: row[17],
-        animeFormat: row[18],
-        available: row[19],
-        genres: row[20]
+        yearReleased: row[12],
+        avgEpisodeDuration: row[13],
+        episodesCount: row[14],
+        ageRestriction: row[15],
+        animeStatus: row[16],
+        animeFormat: row[17],
+        available: row[18],
+        genres: row[19]
     };
 }
 
@@ -475,7 +462,6 @@ SELECT
     a.anilist_id,
     a.hikka_id,
     a.imdb_id,
-    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
@@ -509,7 +495,6 @@ export interface GetAnimeBySlugRow {
     anilistId: string | null;
     hikkaId: string | null;
     imdbId: string | null;
-    score: number | null;
     yearReleased: number | null;
     avgEpisodeDuration: number;
     episodesCount: number;
@@ -543,15 +528,14 @@ export async function getAnimeBySlug(client: Client, args: GetAnimeBySlugArgs): 
         anilistId: row[9],
         hikkaId: row[10],
         imdbId: row[11],
-        score: row[12],
-        yearReleased: row[13],
-        avgEpisodeDuration: row[14],
-        episodesCount: row[15],
-        ageRestriction: row[16],
-        animeStatus: row[17],
-        animeFormat: row[18],
-        available: row[19],
-        genres: row[20]
+        yearReleased: row[12],
+        avgEpisodeDuration: row[13],
+        episodesCount: row[14],
+        ageRestriction: row[15],
+        animeStatus: row[16],
+        animeFormat: row[17],
+        available: row[18],
+        genres: row[19]
     };
 }
 
@@ -793,28 +777,24 @@ SET
         WHEN 'imdb_id' = ANY($6::text[]) THEN NULL
         ELSE COALESCE($12::text, imdb_id)
     END,
-    "score"                = CASE
-        WHEN 'score' = ANY($6::text[]) THEN NULL
-        ELSE COALESCE($13::real, score)
-    END,
     "year_released"        = CASE
         WHEN 'year_released' = ANY($6::text[]) THEN NULL
-        ELSE COALESCE($14::smallint, year_released)
+        ELSE COALESCE($13::smallint, year_released)
     END,
-    "avg_episode_duration" = COALESCE($15::smallint, avg_episode_duration),
-    "episodes_count"       = COALESCE($16::smallint, episodes_count),
+    "avg_episode_duration" = COALESCE($14::smallint, avg_episode_duration),
+    "episodes_count"       = COALESCE($15::smallint, episodes_count),
     "age_restriction"      = CASE
         WHEN 'age_restriction' = ANY($6::text[]) THEN NULL
-        ELSE COALESCE($17::mpaa_rating_enum, age_restriction)
+        ELSE COALESCE($16::mpaa_rating_enum, age_restriction)
     END,
     "anime_status"         = CASE
         WHEN 'anime_status' = ANY($6::text[]) THEN NULL
-        ELSE COALESCE($18::anime_status_enum, anime_status)
+        ELSE COALESCE($17::anime_status_enum, anime_status)
     END,
-    "anime_format"         = COALESCE($19::anime_format_enum, anime_format),
-    "available"            = COALESCE($20::boolean, available)
-WHERE "anime_id" = $21::uuid
-RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id, score`;
+    "anime_format"         = COALESCE($18::anime_format_enum, anime_format),
+    "available"            = COALESCE($19::boolean, available)
+WHERE "anime_id" = $20::uuid
+RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id`;
 
 export interface UpdateAnimeByIdArgs {
     slug: string | null;
@@ -829,7 +809,6 @@ export interface UpdateAnimeByIdArgs {
     anilistId: string | null;
     hikkaId: string | null;
     imdbId: string | null;
-    score: number | null;
     yearReleased: number | null;
     avgEpisodeDuration: number | null;
     episodesCount: number | null;
@@ -860,13 +839,12 @@ export interface UpdateAnimeByIdRow {
     animeFormat: string;
     available: boolean;
     coverId: string | null;
-    score: number | null;
 }
 
 export async function updateAnimeById(client: Client, args: UpdateAnimeByIdArgs): Promise<UpdateAnimeByIdRow | null> {
     const result = await client.query({
         text: updateAnimeByIdQuery,
-        values: [args.slug, args.titleUa, args.titleEn, args.titleOriginal, args.animeDescription, args.nullFields, args.coverId, args.productionStudio, args.malId, args.anilistId, args.hikkaId, args.imdbId, args.score, args.yearReleased, args.avgEpisodeDuration, args.episodesCount, args.ageRestriction, args.animeStatus, args.animeFormat, args.available, args.animeId],
+        values: [args.slug, args.titleUa, args.titleEn, args.titleOriginal, args.animeDescription, args.nullFields, args.coverId, args.productionStudio, args.malId, args.anilistId, args.hikkaId, args.imdbId, args.yearReleased, args.avgEpisodeDuration, args.episodesCount, args.ageRestriction, args.animeStatus, args.animeFormat, args.available, args.animeId],
         rowMode: "array"
     });
     if (result.rows.length !== 1) {
@@ -892,8 +870,7 @@ export async function updateAnimeById(client: Client, args: UpdateAnimeByIdArgs)
         animeStatus: row[15],
         animeFormat: row[16],
         available: row[17],
-        coverId: row[18],
-        score: row[19]
+        coverId: row[18]
     };
 }
 
@@ -902,7 +879,7 @@ UPDATE public.animes
 SET
     "anime_status" = $1::anime_status_enum
 WHERE "anime_id" = $2::uuid
-RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id, score`;
+RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id`;
 
 export interface UpdateAnimeStatusByIdArgs {
     animeStatus: string;
@@ -929,7 +906,6 @@ export interface UpdateAnimeStatusByIdRow {
     animeFormat: string;
     available: boolean;
     coverId: string | null;
-    score: number | null;
 }
 
 export async function updateAnimeStatusById(client: Client, args: UpdateAnimeStatusByIdArgs): Promise<UpdateAnimeStatusByIdRow | null> {
@@ -961,8 +937,7 @@ export async function updateAnimeStatusById(client: Client, args: UpdateAnimeSta
         animeStatus: row[15],
         animeFormat: row[16],
         available: row[17],
-        coverId: row[18],
-        score: row[19]
+        coverId: row[18]
     };
 }
 
@@ -971,7 +946,7 @@ UPDATE public.animes
 SET
     "available"  = $1::boolean
 WHERE "anime_id" = $2::uuid
-RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id, score`;
+RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id`;
 
 export interface UpdateAnimeAvailableByIdArgs {
     available: boolean;
@@ -998,7 +973,6 @@ export interface UpdateAnimeAvailableByIdRow {
     animeFormat: string;
     available: boolean;
     coverId: string | null;
-    score: number | null;
 }
 
 export async function updateAnimeAvailableById(client: Client, args: UpdateAnimeAvailableByIdArgs): Promise<UpdateAnimeAvailableByIdRow | null> {
@@ -1030,8 +1004,7 @@ export async function updateAnimeAvailableById(client: Client, args: UpdateAnime
         animeStatus: row[15],
         animeFormat: row[16],
         available: row[17],
-        coverId: row[18],
-        score: row[19]
+        coverId: row[18]
     };
 }
 
@@ -1040,7 +1013,7 @@ UPDATE public.animes
 SET
     "episodes_count" = GREATEST(episodes_count, $1::smallint)
 WHERE "anime_id" = $2::uuid
-RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id, score`;
+RETURNING anime_id, slug, title_ua, title_en, title_original, anime_description, production_studio, mal_id, anilist_id, hikka_id, imdb_id, year_released, avg_episode_duration, episodes_count, age_restriction, anime_status, anime_format, available, cover_id`;
 
 export interface IncrementAnimeEpisodesByIdArgs {
     episodesCount: number;
@@ -1067,7 +1040,6 @@ export interface IncrementAnimeEpisodesByIdRow {
     animeFormat: string;
     available: boolean;
     coverId: string | null;
-    score: number | null;
 }
 
 export async function incrementAnimeEpisodesById(client: Client, args: IncrementAnimeEpisodesByIdArgs): Promise<IncrementAnimeEpisodesByIdRow | null> {
@@ -1099,8 +1071,7 @@ export async function incrementAnimeEpisodesById(client: Client, args: Increment
         animeStatus: row[15],
         animeFormat: row[16],
         available: row[17],
-        coverId: row[18],
-        score: row[19]
+        coverId: row[18]
     };
 }
 

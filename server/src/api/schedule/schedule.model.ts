@@ -20,7 +20,6 @@ export const toUpcomingEpisodeItem = (
         anilistId: row.anilistId,
         hikkaId: row.hikkaId,
         imdbId: row.imdbId,
-        score: row.score,
         yearReleased: row.yearReleased,
         avgEpisodeDuration: row.avgEpisodeDuration,
         episodesCount: row.episodesCount,

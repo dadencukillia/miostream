@@ -27,7 +27,6 @@ const animeRow = [
 	"202",
 	"hikka-1",
 	"tt1234567",
-	8.5,
 	2020,
 	24,
 	12,
@@ -58,7 +57,6 @@ const animeReturningRow = [
 	"tv",
 	true,
 	null,
-	8.5,
 ];
 
 type QueryConfig = { text: string; values?: unknown[]; rowMode?: string };
@@ -149,7 +147,6 @@ describe("anime service cache", () => {
 			anilistId: 202,
 			hikkaId: "hikka-1",
 			imdbId: "tt1234567",
-			score: 8.5,
 		});
 
 		const cacheKey = animeCacheKeys.detailById("0", animeId);

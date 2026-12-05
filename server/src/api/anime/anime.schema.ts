@@ -174,7 +174,7 @@ export const AnimeResponse = Type.Object(
 				anilistId: null,
 				hikkaId: null,
 				imdbId: null,
-				score: 8.5,
+				score: null,
 				yearReleased: 2020,
 				avgEpisodeDuration: 24,
 				episodesCount: 12,
@@ -299,7 +299,6 @@ export const CreateAnimeRequestPayload = Type.Object(
 		anilistId: Type.Optional(Nullable(Type.Integer({ minimum: 1 }))),
 		hikkaId: Type.Optional(Nullable(Type.String({ minLength: 1 }))),
 		imdbId: Type.Optional(Nullable(Type.String({ minLength: 1, maxLength: 32 }))),
-		score: Type.Optional(Nullable(Type.Number({ minimum: 0, maximum: 10 }))),
 		yearReleased: Type.Optional(
 			Nullable(Type.Integer({ minimum: 1900 })),
 		),

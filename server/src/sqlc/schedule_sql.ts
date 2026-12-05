@@ -67,7 +67,6 @@ SELECT
     a.anilist_id,
     a.hikka_id,
     a.imdb_id,
-    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
@@ -106,7 +105,6 @@ export interface GetUpcomingEpisodesByDateRow {
     anilistId: string | null;
     hikkaId: string | null;
     imdbId: string | null;
-    score: number | null;
     yearReleased: number | null;
     avgEpisodeDuration: number;
     episodesCount: number;
@@ -138,14 +136,13 @@ export async function getUpcomingEpisodesByDate(client: Client, args: GetUpcomin
             anilistId: row[11],
             hikkaId: row[12],
             imdbId: row[13],
-            score: row[14],
-            yearReleased: row[15],
-            avgEpisodeDuration: row[16],
-            episodesCount: row[17],
-            ageRestriction: row[18],
-            animeStatus: row[19],
-            animeFormat: row[20],
-            genres: row[21]
+            yearReleased: row[14],
+            avgEpisodeDuration: row[15],
+            episodesCount: row[16],
+            ageRestriction: row[17],
+            animeStatus: row[18],
+            animeFormat: row[19],
+            genres: row[20]
         };
     });
 }

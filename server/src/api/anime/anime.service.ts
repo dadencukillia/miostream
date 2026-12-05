@@ -12,6 +12,7 @@ import type {
 } from "./anime.dto";
 import { AnimeErrors } from "./anime.errors";
 import { toAnimeModel, toAnimeSearchModel, toCoverUrl } from "./anime.model";
+import { redisCacheScoreByMalID } from "./score.repo";
 import {
 	countAnimes,
 	createAnime as createAnimeQuery,
@@ -111,13 +112,27 @@ const uniqueGenres = (genres: GenreType[] | undefined): GenreType[] => [
 	...new Set(genres ?? []),
 ];
 
+async function withExternalScore(
+	anime: AnimeType,
+	redis?: RedisClientPoolType,
+): Promise<AnimeType> {
+	if (anime.malId === null || !redis) return anime;
+	try {
+		return {
+			...anime,
+			score: await redisCacheScoreByMalID(anime.malId, redis),
+		};
+	} catch {
+		return anime;
+	}
+}
+
 const NULLABLE_ANIME_FIELDS = {
 	coverId: "cover_id",
 	malId: "mal_id",
 	anilistId: "anilist_id",
 	hikkaId: "hikka_id",
 	imdbId: "imdb_id",
-	score: "score",
 	yearReleased: "year_released",
 	ageRestriction: "age_restriction",
 	animeStatus: "anime_status",
@@ -150,7 +165,9 @@ export async function listAnimes(
 		.catch(handleDbError);
 
 	const result: AnimeListType = {
-		items: items.map((item) => toAnimeModel(item)),
+		items: await Promise.all(
+			items.map((item) => withExternalScore(toAnimeModel(item), redis)),
+		),
 		pagination: {
 			page,
 			limit,
@@ -194,7 +211,7 @@ export async function getAnime(
 		throw AnimeErrors.error("anime-not-found");
 	}
 
-	const result = toAnimeModel(anime);
+	const result = await withExternalScore(toAnimeModel(anime), redis);
 	await cacheSetJson(
 		redis,
 		cacheKey,
@@ -230,7 +247,7 @@ export async function getAnimeBySlug(
 		throw AnimeErrors.error("anime-not-found");
 	}
 
-	const result = toAnimeModel(anime);
+	const result = await withExternalScore(toAnimeModel(anime), redis);
 	await cacheSetJson(
 		redis,
 		cacheKey,
@@ -258,7 +275,6 @@ export async function createAnime(
 		anilistId: data.anilistId ?? null,
 		hikkaId: data.hikkaId ?? null,
 		imdbId: data.imdbId ?? null,
-		score: data.score ?? null,
 		yearReleased: data.yearReleased ?? null,
 		avgEpisodeDuration: data.avgEpisodeDuration ?? 0,
 		episodesCount: data.episodesCount ?? 0,
@@ -273,7 +289,7 @@ export async function createAnime(
 	if (!anime) throw AnimeErrors.error("anime-not-created");
 
 	await bumpAnimeCacheVersion(redis);
-	return toAnimeModel(anime);
+	return withExternalScore(toAnimeModel(anime), redis);
 }
 
 export async function updateAnime(
@@ -305,7 +321,6 @@ export async function updateAnime(
 	if (data.anilistId !== undefined) patch.anilistId = data.anilistId;
 	if (data.hikkaId !== undefined) patch.hikkaId = data.hikkaId;
 	if (data.imdbId !== undefined) patch.imdbId = data.imdbId;
-	if (data.score !== undefined) patch.score = data.score;
 	if (data.yearReleased !== undefined) {
 		patch.yearReleased = data.yearReleased;
 	}
@@ -328,7 +343,7 @@ export async function updateAnime(
 	if (!anime) throw AnimeErrors.error("anime-not-found");
 
 	await bumpAnimeCacheVersion(redis);
-	return toAnimeModel(anime);
+	return withExternalScore(toAnimeModel(anime), redis);
 }
 
 export async function setAnimeCover(
@@ -445,7 +460,6 @@ export interface CreateAnimeRecord {
 	anilistId: number | null;
 	hikkaId: string | null;
 	imdbId: string | null;
-	score: number | null;
 	yearReleased: number | null;
 	avgEpisodeDuration: number;
 	episodesCount: number;
@@ -532,7 +546,6 @@ async function repoCreateAnime(
 			anilistId: input.anilistId === null ? null : String(input.anilistId),
 			hikkaId: input.hikkaId,
 			imdbId: input.imdbId,
-			score: input.score,
 			yearReleased: input.yearReleased,
 			avgEpisodeDuration: input.avgEpisodeDuration,
 			episodesCount: input.episodesCount,
@@ -578,7 +591,6 @@ async function repoUpdateAnime(
 			anilistId: patch.anilistId === undefined || patch.anilistId === null ? null : String(patch.anilistId),
 			hikkaId: patch.hikkaId ?? null,
 			imdbId: patch.imdbId ?? null,
-			score: patch.score ?? null,
 			yearReleased: patch.yearReleased ?? null,
 			avgEpisodeDuration: patch.avgEpisodeDuration ?? null,
 			episodesCount: patch.episodesCount ?? null,

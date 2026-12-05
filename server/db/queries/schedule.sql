@@ -30,7 +30,6 @@ SELECT
     a.anilist_id,
     a.hikka_id,
     a.imdb_id,
-    a.score,
     a.year_released,
     a.avg_episode_duration,
     a.episodes_count,
