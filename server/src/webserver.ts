@@ -1,9 +1,11 @@
 import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify";
+import websocket from "@fastify/websocket";
 import connector, { type Connection } from "@lib/connector";
 import { PostgresConnection } from "@/connections/pg";
 import { S3Connection } from "@/connections/s3";
 import api from "@/api/api.plugin";
 import cdn from "@/cdn/cdn.plugin";
+import websocketPlugin from "@/websocket/websocket.plugin";
 import healthcheck from "@/healthcheck";
 import { openapiJSONPlugin, openapiUIPlugin } from "@/openapi";
 import { outboxPlugin } from "./cronjobs";
@@ -34,6 +36,11 @@ const webServerModules = {
     connections: [PostgresConnection, S3Connection],
     plugin: cdn,
   } as FastifyWebServerModule,
+  websocket: {
+    endpoint: "/websocket",
+    connections: [PostgresConnection],
+    plugin: websocketPlugin,
+  } as FastifyWebServerModule,
   healthcheck: {
     endpoint: "/healthcheck",
     connections: [],
@@ -63,13 +70,13 @@ const webServerModules = {
  */
 export interface WebServerConfiguration {
   /** List of modules to load (can be module keys, custom module objects, or null/undefined to skip). */
-  modules?: (keyof typeof webServerModules|FastifyWebServerModule|null)[],
+  modules?: (keyof typeof webServerModules | FastifyWebServerModule | null)[],
   /** The network port on which the web server will listen. */
   port?: number
 }
 
 const defaultWebServerConfiguration: Required<WebServerConfiguration> = {
-  modules: ["api", "cdn", "healthcheck", "openapi", "cronjobOutbox"],
+  modules: ["api", "cdn", "websocket", "healthcheck", "openapi", "cronjobOutbox"],
   port: 8080
 }
 
@@ -97,10 +104,10 @@ export class FastifyWebServer {
     this._modules = this._config.modules
       .filter(e => e != null)
       .map(e => {
-      return typeof e === "string"
-        ? webServerModules[e]
-        : Object.freeze(e);
-    });
+        return typeof e === "string"
+          ? webServerModules[e]
+          : Object.freeze(e);
+      });
   }
 
   /**
@@ -153,6 +160,12 @@ export class FastifyWebServer {
    * @param fastify - The Fastify instance where modules will be registered.
    */
   public async _fastifyRegisterModules(fastify: FastifyInstance) {
+    await fastify.register(websocket, {
+      options: {
+        maxPayload: 64 * 1024, // 64 KiB
+      },
+    });
+
     for (const module of this._modules) {
       await fastify.register(module.plugin, {
         prefix: module.endpoint
