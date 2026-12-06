@@ -90,14 +90,12 @@ export async function cacheGetVersion(
 
 export async function cacheBumpVersion(
     redis: RedisClientPoolType | undefined,
-    key: string,
-    ttlSeconds: number = 86_400
+    key: string
 ): Promise<void> {
     if (!redis) return;
 
     try {
         await redis.incr(key);
-        await redis.expire(key, ttlSeconds);
     } catch {
     }
 }

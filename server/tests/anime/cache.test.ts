@@ -118,6 +118,9 @@ describe("anime service cache", () => {
 		url: `redis://${process.env.REDIS_HOST ?? "localhost:6379"}`,
 	});
 
+	const seedExternalScore = () =>
+		redis.set(animeCacheKeys.externalScoreByMalId(101), JSON.stringify(8.1));
+
 	beforeAll(async () => {
 		redis.on("error", () => {});
 		await redis.connect();
@@ -135,6 +138,7 @@ describe("anime service cache", () => {
 	});
 
 	test("caches getAnime by id", async () => {
+		await seedExternalScore();
 		const db = fakeDb();
 
 		const first = await service.getAnime(db, animeId, redis);
@@ -157,6 +161,7 @@ describe("anime service cache", () => {
 	});
 
 	test("caches getAnimeBySlug separately from id lookups", async () => {
+		await seedExternalScore();
 		const db = fakeDb();
 
 		await service.getAnime(db, animeId, redis);
@@ -169,6 +174,7 @@ describe("anime service cache", () => {
 	});
 
 	test("caches listAnimes per query params", async () => {
+		await seedExternalScore();
 		const db = fakeDb();
 		const firstQuery = { page: 1, limit: 20, sort: "newest" } as const;
 		const secondQuery = { page: 1, limit: 20, sort: "title" } as const;
@@ -208,6 +214,7 @@ describe("anime service cache", () => {
 	});
 
 	test("update bumps the version and invalidates cached entries", async () => {
+		await seedExternalScore();
 		const db = fakeDb();
 		const query = { page: 1, limit: 20 } as const;
 
@@ -219,7 +226,7 @@ describe("anime service cache", () => {
 		await service.updateAnime(db, animeId, { titleEn: "Updated" }, redis);
 
 		expect(await redis.get(ANIME_CACHE_VERSION_KEY)).toBe("1");
-		expect(await redis.ttl(ANIME_CACHE_VERSION_KEY)).toBeGreaterThan(0);
+		expect(await redis.ttl(ANIME_CACHE_VERSION_KEY)).toBe(-1);
 
 		await service.listAnimes(db, query, redis);
 		await service.getAnimeBySlug(db, slug, redis);
@@ -229,6 +236,7 @@ describe("anime service cache", () => {
 	});
 
 	test("all anime mutations bump the cache version", async () => {
+		await seedExternalScore();
 		const db = fakeDb();
 
 		await service.createAnime(db, { slug: "new-anime" }, redis);

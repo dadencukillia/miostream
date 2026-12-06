@@ -112,6 +112,9 @@ const uniqueGenres = (genres: GenreType[] | undefined): GenreType[] => [
 	...new Set(genres ?? []),
 ];
 
+// Keep external score enrichment within the anime detail/list latency budget.
+const SCORE_LOOKUP_TIMEOUT_MS = 1500;
+
 async function withExternalScore(
 	anime: AnimeType,
 	redis?: RedisClientPoolType,
@@ -120,7 +123,12 @@ async function withExternalScore(
 	try {
 		return {
 			...anime,
-			score: await redisCacheScoreByMalID(anime.malId, redis),
+			score: await redisCacheScoreByMalID(
+				anime.malId,
+				redis,
+				undefined,
+				AbortSignal.timeout(SCORE_LOOKUP_TIMEOUT_MS),
+			),
 		};
 	} catch {
 		return anime;

@@ -7,6 +7,8 @@ import {
 } from "./anime.cache";
 import { cacheGetJsonEntry, cacheSetJson } from "@utils/cache";
 
+const SCORE_LOOKUP_TIMEOUT_MS = 1500;
+
 const anilistQuery = `
 query Media($idMal: Int) {
   anime: Media(idMal: $idMal, type: ANIME) {
@@ -19,10 +21,14 @@ query Media($idMal: Int) {
  * Uses AniList GraphQL API to get anime's score by it's MAL ID.
  *
  * @param malId - MyAnimeList Anime ID.
+ * @param signal - Optional abort signal to cancel the request.
  *
  * @returns score if anime has it or null if anime is not exist or anime hasn't any score.
  */
-export async function anilistScoreByMalID(malId: number|bigint): Promise<number|null> {
+export async function anilistScoreByMalID(
+  malId: number|bigint,
+  signal?: AbortSignal,
+): Promise<number|null> {
   const response = await fetch("https://graphql.anilist.co/", {
     "method": "POST",
     "headers": {
@@ -36,6 +42,7 @@ export async function anilistScoreByMalID(malId: number|bigint): Promise<number|
       },
       "operationName": "Media"
     }),
+    signal,
   });
 
   if (response.status === 404) return null;
@@ -64,11 +71,15 @@ export async function anilistScoreByMalID(malId: number|bigint): Promise<number|
  * Uses MyAnimeList website to get anime's score by it's MAL ID.
  *
  * @param malId - MyAnimeList Anime ID.
+ * @param signal - Optional abort signal to cancel the request.
  *
  * @returns score if anime has it or null if anime is not exist or anime hasn't any score.
  */
-export async function malScoreByMalID(malId: number|bigint): Promise<number|null> {
-  const response = await fetch(`https://myanimelist.net/anime/${malId}/`);
+export async function malScoreByMalID(
+  malId: number|bigint,
+  signal?: AbortSignal,
+): Promise<number|null> {
+  const response = await fetch(`https://myanimelist.net/anime/${malId}/`, { signal });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Returned HTTP ${response.status} error`);
 
@@ -92,10 +103,14 @@ export async function malScoreByMalID(malId: number|bigint): Promise<number|null
  * Use random score provider to get anime score value.
  *
  * @param malId - MyAnimeList Anime ID.
+ * @param signal - Optional abort signal to cancel provider requests.
  *
  * @returns score if anime has it or null if anime is not exist or anime hasn't any score.
  */
-export async function scoreByMalID(malId: number|bigint): Promise<number|null> {
+export async function scoreByMalID(
+  malId: number|bigint,
+  signal?: AbortSignal,
+): Promise<number|null> {
   const providers = [ anilistScoreByMalID, malScoreByMalID ];
   let nulls = 0;
   
@@ -104,7 +119,7 @@ export async function scoreByMalID(malId: number|bigint): Promise<number|null> {
     if (!currentProvider) break;
 
     try {
-      const score = await currentProvider(malId);
+      const score = await currentProvider(malId, signal);
       if (score !== null || ++nulls >= 2) {
         return score;
       }
@@ -131,20 +146,22 @@ export async function scoreByMalID(malId: number|bigint): Promise<number|null> {
  * @param redis - Optional Redis client. Without it the function reads directly
  *                from the external provider.
  * @param fetchScore - Score provider, defaults to `scoreByMalID`.
+ * @param signal - Optional abort signal to cancel the external lookup.
  *
  * @returns score if anime has it or null if anime is not exist or anime hasn't any score.
  */
 export async function redisCacheScoreByMalID(
   malId: number|bigint,
   redis?: RedisClientPoolType,
-  fetchScore: (malId: number|bigint) => Promise<number|null> = scoreByMalID,
+  fetchScore: (malId: number|bigint, signal?: AbortSignal) => Promise<number|null> = scoreByMalID,
+  signal?: AbortSignal,
 ): Promise<number|null> {
   const cacheKey = animeCacheKeys.externalScoreByMalId(malId);
   const cached = await cacheGetJsonEntry<number | null>(redis, cacheKey);
 
   if (cached.hit) return cached.value;
 
-  const score = await fetchScore(malId);
+  const score = await fetchScore(malId, signal);
   await cacheSetJson(
     redis,
     cacheKey,

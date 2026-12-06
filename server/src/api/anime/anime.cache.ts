@@ -5,7 +5,6 @@ import type { AnimeListFilterType } from "./anime.dto";
 const ANIME_CACHE_NAMESPACE = "anime:v1";
 
 export const ANIME_CACHE_VERSION_KEY = `${ANIME_CACHE_NAMESPACE}:version`;
-export const ANIME_CACHE_VERSION_TTL_SECONDS = 24 * 60 * 60;
 
 /** List results are cheap to rebuild and change more often. */
 export const ANIME_LIST_TTL_SECONDS = 2 * 60;
@@ -52,9 +51,5 @@ export const animeCacheKeys = {
 export function bumpAnimeCacheVersion(
 	redis?: RedisClientPoolType,
 ): Promise<void> {
-	return cacheBumpVersion(
-		redis,
-		ANIME_CACHE_VERSION_KEY,
-		ANIME_CACHE_VERSION_TTL_SECONDS,
-	);
+	return cacheBumpVersion(redis, ANIME_CACHE_VERSION_KEY);
 }
