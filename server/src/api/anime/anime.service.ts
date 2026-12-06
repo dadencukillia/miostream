@@ -12,7 +12,6 @@ import type {
 } from "./anime.dto";
 import { AnimeErrors } from "./anime.errors";
 import { toAnimeModel, toAnimeSearchModel, toCoverUrl } from "./anime.model";
-import { redisCacheScoreByMalID } from "./score.repo";
 import {
 	countAnimes,
 	createAnime as createAnimeQuery,
@@ -112,29 +111,6 @@ const uniqueGenres = (genres: GenreType[] | undefined): GenreType[] => [
 	...new Set(genres ?? []),
 ];
 
-// Keep external score enrichment within the anime detail/list latency budget.
-const SCORE_LOOKUP_TIMEOUT_MS = 1500;
-
-async function withExternalScore(
-	anime: AnimeType,
-	redis?: RedisClientPoolType,
-): Promise<AnimeType> {
-	if (anime.malId === null || !redis) return anime;
-	try {
-		return {
-			...anime,
-			score: await redisCacheScoreByMalID(
-				anime.malId,
-				redis,
-				undefined,
-				AbortSignal.timeout(SCORE_LOOKUP_TIMEOUT_MS),
-			),
-		};
-	} catch {
-		return anime;
-	}
-}
-
 const NULLABLE_ANIME_FIELDS = {
 	coverId: "cover_id",
 	malId: "mal_id",
@@ -173,9 +149,7 @@ export async function listAnimes(
 		.catch(handleDbError);
 
 	const result: AnimeListType = {
-		items: await Promise.all(
-			items.map((item) => withExternalScore(toAnimeModel(item), redis)),
-		),
+		items: await Promise.all(items.map((item) => toAnimeModel(item, redis))),
 		pagination: {
 			page,
 			limit,
@@ -219,7 +193,7 @@ export async function getAnime(
 		throw AnimeErrors.error("anime-not-found");
 	}
 
-	const result = await withExternalScore(toAnimeModel(anime), redis);
+	const result = await toAnimeModel(anime, redis);
 	await cacheSetJson(
 		redis,
 		cacheKey,
@@ -255,7 +229,7 @@ export async function getAnimeBySlug(
 		throw AnimeErrors.error("anime-not-found");
 	}
 
-	const result = await withExternalScore(toAnimeModel(anime), redis);
+	const result = await toAnimeModel(anime, redis);
 	await cacheSetJson(
 		redis,
 		cacheKey,
@@ -297,7 +271,7 @@ export async function createAnime(
 	if (!anime) throw AnimeErrors.error("anime-not-created");
 
 	await bumpAnimeCacheVersion(redis);
-	return withExternalScore(toAnimeModel(anime), redis);
+	return toAnimeModel(anime, redis);
 }
 
 export async function updateAnime(
@@ -351,7 +325,7 @@ export async function updateAnime(
 	if (!anime) throw AnimeErrors.error("anime-not-found");
 
 	await bumpAnimeCacheVersion(redis);
-	return withExternalScore(toAnimeModel(anime), redis);
+	return toAnimeModel(anime, redis);
 }
 
 export async function setAnimeCover(

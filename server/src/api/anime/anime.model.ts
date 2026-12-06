@@ -1,4 +1,5 @@
 import { generateTransformer } from "@lib/modelTransformer";
+import type { RedisClientPoolType } from "redis";
 import type {
 	AgeRestrictionType,
 	AnimeFormatType,
@@ -12,6 +13,7 @@ import {
 	GENRES,
 	MPAA_RATINGS,
 } from "./anime.schema";
+import { redisCacheScoreByMalID } from "./score.repo";
 
 const includes = (values: readonly string[], value: string) =>
 	values.includes(value);
@@ -53,7 +55,7 @@ export type AnimeTransformInput = {
 	genres: string[] | null;
 };
 
-export const toAnimeModel = generateTransformer({
+const toAnimeModelBase = generateTransformer({
 	delete: ["coverId"],
 	map: (row: AnimeTransformInput) => ({
 		coverUrl: toCoverUrl(row.animeId),
@@ -68,6 +70,31 @@ export const toAnimeModel = generateTransformer({
 		genres: toGenres(row.genres),
 	}),
 });
+
+// Keep external score enrichment within the anime detail/list latency budget.
+const SCORE_LOOKUP_TIMEOUT_MS = 1500;
+
+export async function toAnimeModel<T extends AnimeTransformInput>(
+	row: T,
+	redis?: RedisClientPoolType,
+): Promise<ReturnType<typeof toAnimeModelBase<T>>> {
+	const anime = toAnimeModelBase(row);
+	if (anime.malId === null || !redis) return anime;
+
+	try {
+		return {
+			...anime,
+			score: await redisCacheScoreByMalID(
+				anime.malId,
+				redis,
+				undefined,
+				AbortSignal.timeout(SCORE_LOOKUP_TIMEOUT_MS),
+			),
+		};
+	} catch {
+		return anime;
+	}
+}
 
 export type AnimeTransformSearchResultInput = {
   animeId: string,

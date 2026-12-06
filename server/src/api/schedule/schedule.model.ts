@@ -2,13 +2,13 @@ import { toAnimeModel } from "@/api/anime/anime.model";
 import type { GetUpcomingEpisodesByDateRow } from "@sqlc/schedule_sql";
 import type * as dto from "./schedule.dto";
 
-export const toUpcomingEpisodeItem = (
+export const toUpcomingEpisodeItem = async (
     row: GetUpcomingEpisodesByDateRow
-): dto.UpcomingEpisodeItemType => ({
+): Promise<dto.UpcomingEpisodeItemType> => ({
     upcomingEpisodeId: row.upcomingEpisodeId,
     episodeName: row.episodeName,
     episodeDate: row.episodeDate,
-    anime: toAnimeModel({
+    anime: await toAnimeModel({
         animeId: row.animeId,
         slug: row.slug,
         titleUa: row.titleUa,
