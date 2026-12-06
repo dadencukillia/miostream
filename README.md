@@ -11,23 +11,6 @@ and these features are going to be provided in the first release version of Mios
 - Customize your profile to make it special for every visitors
 - Watch animes and fill your own lists
 
-## Screenshots 🖼️
-
-### Phone
-
-<div style="display:flex;gap:5px;justify-items:center;">
-    <img alt="mobile profile page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/1.png?raw=true">
-    <img alt="mobile top of anime page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/2.png?raw=true">
-    <img alt="mobile bottom of anime page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/3.png?raw=true">
-</div>
-
-### Desktop
-
-<div style="display:flex;gap:5px;justify-items:center;">
-    <img alt="desktop profile page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/4.png?raw=true">
-    <img alt="desktop anime page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/5.png?raw=true">
-</div>
-
 ## Tech stack ⚙️
 See, we build Miostream using modern and productive technologies:
 
@@ -38,3 +21,11 @@ See, we build Miostream using modern and productive technologies:
 ![Fastify Badge](https://img.shields.io/badge/Fastify-000?logo=fastify&logoColor=fff&style=for-the-badge)
 ![Astro Badge](https://img.shields.io/badge/Astro-BC52EE?logo=astro&logoColor=fff&style=for-the-badge)
 ![shadcn/ui Badge](https://img.shields.io/badge/shadcn%2Fui-000?logo=shadcnui&logoColor=fff&style=for-the-badge)
+
+## Screenshots 🖼️
+
+<div style="display:flex;gap:10px" align="center">
+    <img style="width:30%" alt="mobile profile page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/1.png?raw=true">
+    <img style="width:30%" alt="mobile top of anime page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/2.png?raw=true">
+    <img style="width:30%" alt="mobile bottom of anime page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/3.png?raw=true">
+</div>
