@@ -15,9 +15,8 @@ import {
 const includes = (values: readonly string[], value: string) =>
 	values.includes(value);
 
-export const toCoverUrl = (_coverId: string | null): string => {
-	return "";
-};
+export const toCoverUrl = (coverId: string | null): string =>
+	coverId === null ? "" : `/cdn/anime/${coverId}.webp`;
 
 const toAgeRestriction = (value: string | null): AgeRestrictionType | null =>
 	value !== null && includes(MPAA_RATINGS, value)
