@@ -71,7 +71,6 @@ const toAnimeModelBase = generateTransformer({
 	}),
 });
 
-// Keep external score enrichment within the anime detail/list latency budget.
 const SCORE_LOOKUP_TIMEOUT_MS = 1500;
 
 export async function toAnimeModel<T extends AnimeTransformInput>(
