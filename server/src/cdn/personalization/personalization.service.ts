@@ -173,7 +173,7 @@ export async function removeImageSet(
   type: keyof typeof personalizationOptions,
   slug: string,
 ) {
-  return withImageSetLock(db, redis, type, slug, async () => {
+  return withImageSetLock(db, redis, type, slug, async (_renew, client) => {
     let setFound;
     try {
       setFound = await checkItemExistence(s3, type, slug);
@@ -183,7 +183,7 @@ export async function removeImageSet(
     if (!setFound) throw PersonalizationErrors.error("set-not-found");
 
     try {
-      await personalizationOptions[type].onDelete(slug, db, redis);
+      await personalizationOptions[type].onDelete(slug, client, redis);
     } catch(e) {
       throw PersonalizationErrors.error("cant-reset-profile-fields").withDetails(e);
     }

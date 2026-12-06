@@ -1,7 +1,7 @@
-import { Pool } from "pg";
+import type { PoolClient } from "pg";
 import { RedisClientPoolType } from "redis";
 import { checkItemExistence, lockRedis, unlockRedis } from "./personalization.repo";
-import { HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { S3Client } from "@aws-sdk/client-s3";
 import {
   clearUsersProfileBackgroundBySlug,
   clearUsersProfileFrameBySlug,
@@ -14,7 +14,7 @@ export interface CDNStorageParams {
   formats: ("original" | (typeof supportedFormats[number]))[],
   quality: number,
   animated: boolean,
-  onDelete: (slug: string, db: Pool, redis: RedisClientPoolType) => Promise<void>,
+  onDelete: (slug: string, client: PoolClient, redis: RedisClientPoolType) => Promise<void>,
 }
 
 export const personalizationOptions = {
@@ -23,14 +23,14 @@ export const personalizationOptions = {
     formats: ["webp"],
     quality: 90,
     animated: true,
-    onDelete: (slug, db, _redis) => clearUsersProfileFrameBySlug(db, { slug })
+    onDelete: (slug, client, _redis) => clearUsersProfileFrameBySlug(client, { slug })
   },
   background: {
     sizes: ["original", 1920, 1280, 640],
     formats: ["webp"],
     quality: 90,
     animated: true,
-    onDelete: (slug, db, _redis) => clearUsersProfileBackgroundBySlug(db, { slug })
+    onDelete: (slug, client, _redis) => clearUsersProfileBackgroundBySlug(client, { slug })
   }
 } as const satisfies Record<string, CDNStorageParams>;
 
