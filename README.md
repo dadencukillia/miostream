@@ -19,6 +19,7 @@ See, we build Miostream using modern and productive technologies:
 ![TypeScript Badge](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=fff&style=for-the-badge)
 ![Bun Badge](https://img.shields.io/badge/Bun-000?logo=bun&logoColor=fff&style=for-the-badge)
 ![Fastify Badge](https://img.shields.io/badge/Fastify-000?logo=fastify&logoColor=fff&style=for-the-badge)
+![SQLc Badge](https://img.shields.io/badge/SQLc-6875f5?logo=codecrafters&logoColor=fff&style=for-the-badge)
 ![Astro Badge](https://img.shields.io/badge/Astro-BC52EE?logo=astro&logoColor=fff&style=for-the-badge)
 ![shadcn/ui Badge](https://img.shields.io/badge/shadcn%2Fui-000?logo=shadcnui&logoColor=fff&style=for-the-badge)
 
@@ -29,3 +30,58 @@ See, we build Miostream using modern and productive technologies:
     <img style="width:30%" alt="mobile top of anime page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/2.png?raw=true">
     <img style="width:30%" alt="mobile bottom of anime page" src="https://github.com/devl0g/miostream-docs/blob/main/screenshots/3.png?raw=true">
 </div>
+
+## Getting Started 🚀
+
+### Requirements
+
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose
+- GNU make (`make`)
+- [Bun](https://bun.sh/) (only for development)
+
+> A `flake.nix` is also provided, so with Nix you can get the dev toolchain automatically.
+
+### Running in production
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/dadencukillia/miostream.git
+   cd miostream
+   ```
+2. Create your config from the sample and fill in the values:
+   ```bash
+   cp .env.sample .env      # if you are going to use it in production
+   cp .env.sample .env.dev  # if you are going to develop or run demo
+   ```
+3. Fill `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET` variables using
+    [Google Cloud Console](https://console.cloud.google.com/auth/clients) credentials
+4. Build the images and start everything:
+   ```bash
+   make build_images
+   make production
+   ```
+
+To stop all services:
+```bash
+make down
+```
+
+### Development
+
+Run each command in a separate terminal:
+
+| Command             | What it does                                                        |
+|---------------------|---------------------------------------------------------------------|
+| `make dev_env`      | Starts PostgreSQL (5432), Redis (6379), RustFS (9000, dashboard 9001) and MeiliSearch (7700) |
+| `make dev_backend`  | Runs the backend on port 8080 (restart it to see changes)           |
+| `make dev_frontend` | Runs the frontend on port 4321 (hot reload)                         |
+| `make dev_shell`    | Opens a shell with the dev environment and `sqlc` in `PATH`         |
+
+Open https://localhost once the environment, backend and frontend are running.
+
+### Testing
+
+```bash
+make test        # full run in Docker containers (frontend + backend)
+make local_test  # runs with bun locally; requires `make dev_env` to be running
+```
