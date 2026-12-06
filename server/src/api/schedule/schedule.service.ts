@@ -19,11 +19,13 @@ const DAY_HOURS = 24;
 const SCHEDULE_CACHE_TTL_SECONDS = 300;
 const SCHEDULE_CACHE_VERSION_TTL_SECONDS = 86_400;
 
-// A global version key invalidates every cached date after a schedule mutation
-// without scanning Redis for individual date keys.
 const scheduleVersionKey = (): string => "cache:schedule:ver";
 const scheduleDateCacheKey = (date: string, version: string): string =>
     `cache:schedule:date:${date.trim()}:v${version}`;
+
+const invalidateScheduleCache = (redis?: RedisClientPoolType): void => {
+    void cacheBumpVersion(redis, scheduleVersionKey(), SCHEDULE_CACHE_VERSION_TTL_SECONDS);
+};
 
 const restoreCachedDates = (
     cached: dto.GetUpcomingEpisodesResponseType
@@ -59,9 +61,11 @@ export const getUpcomingEpisodes = async (
     const { from, to } = resolveUtcWindow(date);
 
     const version = await cacheGetVersion(redis, scheduleVersionKey());
-    const cacheKey = scheduleDateCacheKey(date, version);
-    const cached = await cacheGetJson<dto.GetUpcomingEpisodesResponseType>(redis, cacheKey);
-    if (cached && Array.isArray(cached.items)) return restoreCachedDates(cached);
+    const cacheKey = version === null ? null : scheduleDateCacheKey(date, version);
+    if (cacheKey !== null) {
+        const cached = await cacheGetJson<dto.GetUpcomingEpisodesResponseType>(redis, cacheKey);
+        if (cached && Array.isArray(cached.items)) return restoreCachedDates(cached);
+    }
 
     let rows: scheduleSqlc.GetUpcomingEpisodesByDateRow[];
 
@@ -76,7 +80,9 @@ export const getUpcomingEpisodes = async (
         items: rows.map(toUpcomingEpisodeItem),
     };
 
-    await cacheSetJson(redis, cacheKey, result, SCHEDULE_CACHE_TTL_SECONDS);
+    if (cacheKey !== null) {
+        await cacheSetJson(redis, cacheKey, result, SCHEDULE_CACHE_TTL_SECONDS);
+    }
     return result;
 };
 
@@ -124,7 +130,7 @@ export const updateUpcomingEpisode = async (
         throw ScheduleErrors.error("schedule-episode-not-found");
     }
 
-    await cacheBumpVersion(redis, scheduleVersionKey(), SCHEDULE_CACHE_VERSION_TTL_SECONDS);
+    invalidateScheduleCache(redis);
 
     return {
         ok: true,
@@ -155,7 +161,7 @@ export const deleteUpcomingEpisode = async (
         throw ScheduleErrors.error("schedule-episode-not-found");
     }
 
-    await cacheBumpVersion(redis, scheduleVersionKey(), SCHEDULE_CACHE_VERSION_TTL_SECONDS);
+    invalidateScheduleCache(redis);
 };
 
 export const createUpcomingEpisode = async (
@@ -193,7 +199,7 @@ export const createUpcomingEpisode = async (
         throw ScheduleErrors.error("schedule-db-error");
     }
 
-    await cacheBumpVersion(redis, scheduleVersionKey(), SCHEDULE_CACHE_VERSION_TTL_SECONDS);
+    invalidateScheduleCache(redis);
 
     return {
         ok: true,

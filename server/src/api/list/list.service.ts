@@ -37,6 +37,10 @@ const listUnitsCacheKey = (
 ): string =>
 	`cache:list:user:${userId}:units:v${version}:${status ?? "all"}:${sort}:${page}:${limit}`;
 
+function invalidateListCache(redis: RedisClientPoolType | undefined, userId: string): void {
+	void cacheBumpVersion(redis, listVersionKey(userId), LIST_CACHE_VERSION_TTL_SECONDS);
+}
+
 function mapDbError(error: any): never {
 	if (error?.code === "23505") {
 		throw ListErrors.error("list-already-exists");
@@ -75,7 +79,7 @@ export async function createListUnit(
 		throw ListErrors.error("list-not-found");
 	}
 
-	await cacheBumpVersion(redis, listVersionKey(userId), LIST_CACHE_VERSION_TTL_SECONDS);
+	invalidateListCache(redis, userId);
 	return toListUnitModel(row);
 }
 
@@ -105,7 +109,7 @@ export async function updateListUnit(
 		throw ListErrors.error("list-not-found");
 	}
 
-	await cacheBumpVersion(redis, listVersionKey(userId), LIST_CACHE_VERSION_TTL_SECONDS);
+	invalidateListCache(redis, userId);
 	return toListUnitModel(row);
 }
 
@@ -120,7 +124,7 @@ export async function deleteListUnit(
 		throw ListErrors.error("list-not-found");
 	}
 
-	await cacheBumpVersion(redis, listVersionKey(userId), LIST_CACHE_VERSION_TTL_SECONDS);
+	invalidateListCache(redis, userId);
 }
 
 export async function getListUnits(
@@ -136,10 +140,14 @@ export async function getListUnits(
 	const sort = query.sort ?? "startedWatching";
 
 	const version = await cacheGetVersion(redis, listVersionKey(userId));
-	const cacheKey = listUnitsCacheKey(userId, version, status, sort, page, limit);
-	const cached = await cacheGetJson<ListUnitsPageResponseType>(redis, cacheKey);
-	if (cached && Array.isArray(cached.items) && cached.pagination) {
-		return cached;
+	const cacheKey = version === null
+		? null
+		: listUnitsCacheKey(userId, version, status, sort, page, limit);
+	if (cacheKey !== null) {
+		const cached = await cacheGetJson<ListUnitsPageResponseType>(redis, cacheKey);
+		if (cached && Array.isArray(cached.items) && cached.pagination) {
+			return cached;
+		}
 	}
 
 	const [counted, rows] = await Promise.all([
@@ -158,6 +166,8 @@ export async function getListUnits(
 		},
 	};
 
-	await cacheSetJson(redis, cacheKey, result, LIST_CACHE_TTL_SECONDS);
+	if (cacheKey !== null) {
+		await cacheSetJson(redis, cacheKey, result, LIST_CACHE_TTL_SECONDS);
+		}
 	return result;
 }

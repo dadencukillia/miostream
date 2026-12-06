@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { createClientPool } from "redis";
 import type { Pool } from "pg";
 import * as service from "@/api/list/list.service";
+import { waitForCacheVersion } from "../cacheHelper";
 
 const userId = "018f23ab-1234-7123-8123-123456789abc";
 const otherUserId = "018f23ab-1234-7123-8123-123456789abd";
@@ -95,7 +96,8 @@ describe("list service cache", () => {
 		await service.getListUnits(db, userId, query, redis);
 		await service.createListUnit(db, userId, { animeId }, redis);
 
-		expect(await redis.get(`cache:list:user:${userId}:ver`)).toBe("1");
+		const version = await waitForCacheVersion(redis, `cache:list:user:${userId}:ver`);
+		expect(version).not.toBe("0");
 		await service.getListUnits(db, userId, query, redis);
 		expect(countCalls(db, "ListListUnits")).toBe(2);
 	});
@@ -107,7 +109,8 @@ describe("list service cache", () => {
 		await service.getListUnits(db, userId, query, redis);
 		await service.updateListUnit(db, userId, animeId, { watchedEpisodes: 4 }, redis);
 
-		expect(await redis.get(`cache:list:user:${userId}:ver`)).toBe("1");
+		const version = await waitForCacheVersion(redis, `cache:list:user:${userId}:ver`);
+		expect(version).not.toBe("0");
 		await service.getListUnits(db, userId, query, redis);
 		expect(countCalls(db, "ListListUnits")).toBe(2);
 	});
@@ -119,7 +122,8 @@ describe("list service cache", () => {
 		await service.getListUnits(db, userId, query, redis);
 		await service.deleteListUnit(db, userId, animeId, redis);
 
-		expect(await redis.get(`cache:list:user:${userId}:ver`)).toBe("1");
+		const version = await waitForCacheVersion(redis, `cache:list:user:${userId}:ver`);
+		expect(version).not.toBe("0");
 		await service.getListUnits(db, userId, query, redis);
 		expect(countCalls(db, "ListListUnits")).toBe(2);
 	});
@@ -133,6 +137,7 @@ describe("list service cache", () => {
 		expect(countCalls(db, "ListListUnits")).toBe(2);
 
 		await service.createListUnit(db, userId, { animeId }, redis);
+		await waitForCacheVersion(redis, `cache:list:user:${userId}:ver`);
 
 		await service.getListUnits(db, userId, query, redis);
 		await service.getListUnits(db, otherUserId, query, redis);

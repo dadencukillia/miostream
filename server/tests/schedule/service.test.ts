@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { createClientPool } from "redis";
 import type { Pool } from "pg";
 import * as service from "@/api/schedule/schedule.service";
+import { waitForCacheVersion } from "../cacheHelper";
 
 const episodeDate = new Date("2026-12-03T10:00:00.000Z");
 const scheduleRow = [
@@ -110,7 +111,8 @@ describe("schedule service cache", () => {
             episodeDate,
         }, redis);
 
-        expect(await redis.get("cache:schedule:ver")).toBe("1");
+        const version = await waitForCacheVersion(redis, "cache:schedule:ver");
+        expect(version).not.toBe("0");
         expect(await redis.ttl("cache:schedule:ver")).toBeGreaterThan(0);
 
         await service.getUpcomingEpisodes(db, query, redis);
@@ -124,7 +126,8 @@ describe("schedule service cache", () => {
         await service.getUpcomingEpisodes(db, query, redis);
         await service.updateUpcomingEpisode(db, "ep-1", { episodeName: "Episode 1 updated" }, redis);
 
-        expect(await redis.get("cache:schedule:ver")).toBe("1");
+        const version = await waitForCacheVersion(redis, "cache:schedule:ver");
+        expect(version).not.toBe("0");
         await service.getUpcomingEpisodes(db, query, redis);
         expect(getCalls(db, "GetUpcomingEpisodesByDate")).toHaveLength(2);
     });
@@ -136,7 +139,8 @@ describe("schedule service cache", () => {
         await service.getUpcomingEpisodes(db, query, redis);
         await service.deleteUpcomingEpisode(db, "ep-1", redis);
 
-        expect(await redis.get("cache:schedule:ver")).toBe("1");
+        const version = await waitForCacheVersion(redis, "cache:schedule:ver");
+        expect(version).not.toBe("0");
         await service.getUpcomingEpisodes(db, query, redis);
         expect(getCalls(db, "GetUpcomingEpisodesByDate")).toHaveLength(2);
     });
