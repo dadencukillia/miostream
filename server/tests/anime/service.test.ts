@@ -1,12 +1,69 @@
 import { expect, test } from "bun:test";
 import {
+  createAnime,
   deleteAnimeCover,
+  getAnime,
+  getAnimeBySlug,
   setAnimeCover,
   updateAnime,
 } from "@/api/anime/anime.service";
 import { getDatabasePool } from "../dbHelper";
 
 const db = getDatabasePool();
+
+test("preserves external ids through create, read, and update", async () => {
+  const suffix = crypto.randomUUID();
+  const slug = `external-ids-${suffix}`;
+  const malId = 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000);
+  const anilistId = 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000);
+  let animeId: string | undefined;
+
+  try {
+    const created = await createAnime(db, {
+      slug,
+      malId,
+      anilistId,
+      hikkaId: `hikka-${suffix}`,
+      imdbId: "tt1234567",
+    });
+    animeId = created.animeId;
+
+    expect(created).toMatchObject({
+      malId,
+      anilistId,
+      hikkaId: `hikka-${suffix}`,
+      imdbId: "tt1234567",
+    });
+
+    await expect(getAnime(db, created.animeId)).resolves.toMatchObject({
+      malId,
+      anilistId,
+      hikkaId: `hikka-${suffix}`,
+      imdbId: "tt1234567",
+    });
+    await expect(getAnimeBySlug(db, slug)).resolves.toMatchObject({
+      malId,
+      anilistId,
+      hikkaId: `hikka-${suffix}`,
+    });
+
+    const updated = await updateAnime(db, created.animeId, {
+      malId: null,
+      imdbId: "tt7654321",
+    });
+
+    expect(updated).toMatchObject({
+      malId: null,
+      anilistId,
+      imdbId: "tt7654321",
+    });
+  } finally {
+    if (animeId) {
+      await db.query("DELETE FROM outbox.http_outbox WHERE outbox_group = $1", [`anime:${animeId}`]);
+      await db.query("DELETE FROM animes WHERE anime_id = $1", [animeId]);
+    }
+  }
+});
 
 test.each([
   { name: "anime patch", apply: (id: string) => updateAnime(db, id, { yearReleased: null }), cover: "keep" },

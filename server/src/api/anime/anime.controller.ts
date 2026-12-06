@@ -46,6 +46,7 @@ export const listAnimes = async (
 	const result = await animeService.listAnimes(
 		request.server.pg,
 		request.query,
+		request.server.redis,
 	);
 	return reply.status(200).send({ ok: true, ...result });
 };
@@ -57,11 +58,19 @@ export const getAnime = async (
 	const { identifier } = request.params;
 	const normalizedId = normalizeUuid(identifier);
 	if (normalizedId) {
-		const anime = await animeService.getAnime(request.server.pg, normalizedId);
+		const anime = await animeService.getAnime(
+			request.server.pg,
+			normalizedId,
+			request.server.redis,
+		);
 		return reply.status(200).send({ ok: true, ...anime });
 	}
 	assertValidSlug(identifier);
-	const anime = await animeService.getAnimeBySlug(request.server.pg, identifier);
+	const anime = await animeService.getAnimeBySlug(
+		request.server.pg,
+		identifier,
+		request.server.redis,
+	);
 	return reply.status(200).send({ ok: true, ...anime });
 };
 
@@ -71,7 +80,11 @@ export const createAnime = async (
 ) => {
 	assertValidSlug(request.body.slug);
 	assertHasTitle([request.body.titleUa, request.body.titleEn, request.body.titleOriginal]);
-	const anime = await animeService.createAnime(request.server.pg, request.body);
+	const anime = await animeService.createAnime(
+		request.server.pg,
+		request.body,
+		request.server.redis,
+	);
 	return reply.status(201).send({ ok: true, ...anime });
 };
 
@@ -87,7 +100,11 @@ export const updateAnime = async (
 		throw AnimeErrors.error("anime-invalid").withMessage("update payload cannot be empty");
 	}
 	if (request.body.slug !== undefined) assertValidSlug(request.body.slug);
-	const existing = await animeService.getAnime(request.server.pg, request.params.id);
+	const existing = await animeService.getAnime(
+		request.server.pg,
+		request.params.id,
+		request.server.redis,
+	);
 	assertHasTitle([
 		request.body.titleUa ?? existing.titleUa,
 		request.body.titleEn ?? existing.titleEn,
@@ -97,6 +114,7 @@ export const updateAnime = async (
 		request.server.pg,
 		request.params.id,
 		request.body,
+		request.server.redis,
 	);
 	return reply.status(200).send({ ok: true, ...anime });
 };
@@ -110,7 +128,11 @@ export const putAnimeCover = async (
 ) => {
 	const { animeId } = request.query;
 
-	await animeService.getAnime(request.server.pg, animeId);
+	await animeService.getAnime(
+		request.server.pg,
+		animeId,
+		request.server.redis,
+	);
 
 	let webpImage: Buffer;
 	try {
@@ -129,7 +151,11 @@ export const putAnimeCover = async (
 		throw AnimeErrors.error("anime-cover-storage-unreachable").withDetails(e);
 	}
 
-	await animeService.setAnimeCover(request.server.pg, animeId);
+	await animeService.setAnimeCover(
+		request.server.pg,
+		animeId,
+		request.server.redis,
+	);
 	return reply.status(200).send({ ok: true });
 };
 
@@ -139,7 +165,11 @@ export const deleteAnimeCover = async (
 ) => {
 	const { animeId } = request.query;
 
-	await animeService.getAnime(request.server.pg, animeId);
+	await animeService.getAnime(
+		request.server.pg,
+		animeId,
+		request.server.redis,
+	);
 
 	try {
 		await removeAnimeCoverById(request.server.s3, animeId);
@@ -148,7 +178,11 @@ export const deleteAnimeCover = async (
 		throw AnimeErrors.error("anime-cover-storage-unreachable").withDetails(e);
 	}
 
-	await animeService.deleteAnimeCover(request.server.pg, animeId);
+	await animeService.deleteAnimeCover(
+		request.server.pg,
+		animeId,
+		request.server.redis,
+	);
 	return reply.status(200).send({ ok: true });
 };
 
@@ -157,7 +191,11 @@ export const deleteAnime = async (
 	reply: FastifyReply,
 ) => {
 	assertValidId(request.params.id);
-	await animeService.deleteAnime(request.server.pg, request.params.id);
+	await animeService.deleteAnime(
+		request.server.pg,
+		request.params.id,
+		request.server.redis,
+	);
 	return reply.status(200).send({ ok: true });
 };
 

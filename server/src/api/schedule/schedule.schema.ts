@@ -59,6 +59,7 @@ export const ScheduleAnime = Type.Object({
     anilistId: Nullable(Type.Integer({ description: "AniList ID" })),
     hikkaId: Nullable(Type.String({ description: "Hikka ID" })),
     imdbId: Nullable(Type.String({ description: "IMDb ID" })),
+    score: Nullable(Type.Number({ minimum: 0, maximum: 10, description: "Anime score (0-10)" })),
     yearReleased: Nullable(Type.Integer({ description: "Year of release" })),
     avgEpisodeDuration: Type.Integer({ minimum: 0, description: "Average episode duration in minutes" }),
     episodesCount: Type.Integer({ minimum: 0, description: "Total number of episodes" }),

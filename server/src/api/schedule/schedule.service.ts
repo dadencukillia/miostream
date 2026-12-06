@@ -44,7 +44,7 @@ export const getUpcomingEpisodes = async (
 
     return {
         ok: true,
-        items: rows.map(toUpcomingEpisodeItem),
+        items: await Promise.all(rows.map((row) => toUpcomingEpisodeItem(row))),
     };
 };
 
