@@ -44,22 +44,24 @@ See, we build Miostream using modern and productive technologies:
 ### Running in production
 
 1. Clone the repository:
-   ```bash
-   git clone https://github.com/dadencukillia/miostream.git
-   cd miostream
-   ```
+    ```bash
+    git clone https://github.com/dadencukillia/miostream.git
+    cd miostream
+    ```
 2. Create your config from the sample and fill in the values:
-   ```bash
-   cp .env.sample .env      # if you are going to use it in production
-   cp .env.sample .env.dev  # if you are going to develop or run demo
-   ```
-3. Fill `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET` variables using
-    [Google Cloud Console](https://console.cloud.google.com/auth/clients) credentials
+    ```bash
+    cp .env.sample .env  # if you are going to use it in production
+    touch .env.dev       # if you are going to develop or run demo
+    ```
+3. Fill .env and .env.dev files with your variables. In testing purposes you can leave these files unfiled — `.env.test` will be used then.
+    If you want just see Miostream demo in the development mode — `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET` are only mandatory, use
+    [Google Cloud Console](https://console.cloud.google.com/auth/clients) credentials and set redirect url to `https://localhost/api/auth/callback`.
+    All variables from zero setup is recommended for production.
 4. Build the images and start everything:
-   ```bash
-   make build_images
-   make production
-   ```
+    ```bash
+    make build_images
+    make production
+    ```
 
 To stop all services:
 ```bash
@@ -72,6 +74,7 @@ Run each command in a separate terminal:
 
 | Command             | What it does                                                        |
 |---------------------|---------------------------------------------------------------------|
+| `make install`      | Installs all packages required for local Miostream runtime          |
 | `make dev_env`      | Starts PostgreSQL (5432), Redis (6379), RustFS (9000, dashboard 9001) and MeiliSearch (7700) |
 | `make dev_backend`  | Runs the backend on port 8080 (restart it to see changes)           |
 | `make dev_frontend` | Runs the frontend on port 4321 (hot reload)                         |
@@ -83,5 +86,7 @@ Open https://localhost once the environment, backend and frontend are running.
 
 ```bash
 make test        # full run in Docker containers (frontend + backend)
-make local_test  # runs with bun locally; requires `make dev_env` to be running
+
+make local_test  # WARNING: don't run it if you have important data in your PostgreSQL runned on 5432 port.
+                 # runs with bun locally; requires `make dev_env` to be running
 ```

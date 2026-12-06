@@ -4,6 +4,10 @@
 SHELL := /bin/bash
 USER_SHELL := $(shell echo $$SHELL)
 
+install:
+	cd server && bun install
+	cd client && bun install
+
 build_images:
 	. ./apply_env.sh prod && \
 	docker compose --env-file ./.env build frontend && \
