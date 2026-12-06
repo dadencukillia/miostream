@@ -33,6 +33,15 @@ function isFastifyValidationError(error: unknown): error is FastifyError {
   );
 }
 
+function isRateLimitError(error: unknown): error is { statusCode: 429; message?: string } {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    !(error instanceof CustomError) &&
+    (error as { statusCode?: unknown }).statusCode === 429
+  );
+}
+
 const serializeDetail = (d: unknown): unknown =>
   d instanceof Error ? {
     type: d.constructor.name,
@@ -201,6 +210,19 @@ export const ErrorResponse = Type.Object({
 export type ErrorResponseReturnType = Static<typeof ErrorResponse>;
 
 /**
+ * Builds the standardized response body for a rate-limit error.
+ *
+ * @param message - Message describing when the client may retry.
+ */
+export function rateLimitErrorResponse(message: string = "rate limit exceeded"): ErrorResponseReturnType {
+  return {
+    ok: false,
+    message,
+    error: "rate-limit",
+  };
+}
+
+/**
  * Manages a namespace collection of errors and provides a Fastify error handler middleware.
  */
 export class ErrorsCollection {
@@ -271,6 +293,13 @@ export class ErrorsCollection {
     ) => {
       const collectionIds = safeCollections.map(c => c.id);
 
+      if (isRateLimitError(error)) {
+        request.log.warn(error);
+
+        return reply
+          .status(429)
+          .send(rateLimitErrorResponse(error.message));
+      }
 
       if (error instanceof CustomError) {
         request.log.error(error.toLog());

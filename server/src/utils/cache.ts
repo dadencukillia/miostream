@@ -72,6 +72,7 @@ export async function cacheDel(
     try {
         await redis.del(keys);
     } catch {
+        // Ignore cache invalidation errors; TTL bounds staleness
     }
 }
 
@@ -90,7 +91,8 @@ export async function cacheGetVersion(
 
 export async function cacheBumpVersion(
     redis: RedisClientPoolType | undefined,
-    key: string
+    key: string,
+    ttlSeconds: number = 86_400
 ): Promise<void> {
     if (!redis) return;
 
