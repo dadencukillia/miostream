@@ -1,5 +1,6 @@
-import { generateTransformer } from "@utils/modelTransformer";
+import { generateTransformer } from "@lib/modelTransformer";
 import type { LIST_UNIT_STATUSES } from "./list.schema";
+import { toCoverUrl } from "../anime/anime.model";
 
 export type ListUnitStatus = (typeof LIST_UNIT_STATUSES)[number];
 
@@ -16,11 +17,6 @@ function toDateString(value: Date): string {
 	const day = String(value.getDate()).padStart(2, "0");
 	return `${value.getFullYear()}-${month}-${day}`;
 }
-
-const toCoverUrl = (_coverId: string | null): string => {
-	// Cover URL resolution is not available yet.
-	return "";
-};
 
 export type ListUnitTransformInput = {
 	startedWatching: Date;
@@ -41,7 +37,7 @@ export type ListUnitWithAnimeTransformInput = ListUnitTransformInput & {
 export const toListUnitWithAnimeModel = generateTransformer({
 	delete: ["coverId"],
 	map: (row: ListUnitWithAnimeTransformInput) => ({
-		coverUrl: toCoverUrl(row.coverId),
+		coverUrl: row.coverId ? toCoverUrl(row.coverId) : "",
 		startedWatching: toDateString(row.startedWatching),
 		listUnitStatus: row.listUnitStatus as ListUnitStatus,
 	}),

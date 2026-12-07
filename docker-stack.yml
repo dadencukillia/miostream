@@ -32,6 +32,7 @@ services:
     command: serve
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
+      TRUST_PROXY: ${TRUST_PROXY:-10.89.0.0/24}
       DB_PASS_FILE: /run/secrets/db_pass
       RUSTFS_ACCESS_KEY_FILE: /run/secrets/rustfs_access_key
       RUSTFS_SECRET_KEY_FILE: /run/secrets/rustfs_secret_key
@@ -41,11 +42,17 @@ services:
       OAUTH_STATE_HMAC_SECRET_FILE: /run/secrets/oauth_state_hmac_secret
       OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID}
       OAUTH_CLIENT_SECRET_FILE: /run/secrets/oauth_client_secret
+      EMBEDDER_URL: ${EMBEDDER_URL}
+      EMBEDDER_API_KEY_FILE: /run/secrets/embedder_api_key
+      EMBEDDER_MODEL: ${EMBEDDER_MODEL}
+      CHALLENGE_HMAC_SECRET_FILE: /run/secrets/challenge_hmac_secret
       POSTGRES_HOST: postgresql:5432
       REDIS_HOST: redis:6379
       RUSTFS_HOST: rustfs:9000
+      MEILI_HOST: meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
     networks:
-      - shared
+      - proxy
       - internal
     healthcheck:
       test: ["CMD-SHELL", "wget -qO - http://127.0.0.1:8080/healthcheck"]
@@ -61,6 +68,8 @@ services:
       - session_hmac_secret
       - oauth_state_hmac_secret
       - oauth_client_secret
+      - embedder_api_key
+      - challenge_hmac_secret
     deploy:
       restart_policy:
         condition: any
@@ -88,13 +97,14 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./caddy/:/etc/caddy:ro
+      - ./configs/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
     networks:
       - shared
+      - proxy
     deploy:
       restart_policy:
         condition: any
@@ -200,10 +210,45 @@ services:
         reservations:
           cpus: '0.05'
           memory: 64M
+
+  meilisearch:
+    image: "getmeili/meilisearch:v1.58.0"
+    volumes:
+      - meilisearch-data:/meili_data
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail http://127.0.0.1:7700/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - internal
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+    deploy:
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.role == worker
+          - node.labels.meilisearch == true
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 192M
+        reservations:
+          cpus: '0.05'
+          memory: 64M
     
 networks:
   shared:
     driver: overlay
+  proxy:
+    driver: overlay
+    ipam:
+      config:
+        - subnet: 10.89.0.0/24 # Trusted reverse-proxy network (Caddy <-> backend)
   internal:
     driver: overlay
 
@@ -213,6 +258,7 @@ volumes:
   postgres-data: {}
   redis-data: {}
   rustfs-data: {}
+  meilisearch-data: {}
 
 secrets:
   db_pass:
@@ -232,4 +278,8 @@ secrets:
   oauth_state_hmac_secret:
     external: true
   oauth_client_secret:
+    external: true
+  embedder_api_key:
+    external: true
+  challenge_hmac_secret:
     external: true

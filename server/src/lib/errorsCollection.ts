@@ -33,6 +33,15 @@ function isFastifyValidationError(error: unknown): error is FastifyError {
   );
 }
 
+function isRateLimitError(error: unknown): error is { statusCode: 429; message?: string } {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    !(error instanceof CustomError) &&
+    (error as { statusCode?: unknown }).statusCode === 429
+  );
+}
+
 const serializeDetail = (d: unknown): unknown =>
   d instanceof Error ? {
     type: d.constructor.name,
@@ -66,6 +75,10 @@ class CustomError extends Error {
     this._slug = slug;
     this._collection = collection;
     this._statusCode = statusCode;
+
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(this, CustomError);
+    }
   }
 
   /**
@@ -197,6 +210,19 @@ export const ErrorResponse = Type.Object({
 export type ErrorResponseReturnType = Static<typeof ErrorResponse>;
 
 /**
+ * Builds the standardized response body for a rate-limit error.
+ *
+ * @param message - Message describing when the client may retry.
+ */
+export function rateLimitErrorResponse(message: string = "rate limit exceeded"): ErrorResponseReturnType {
+  return {
+    ok: false,
+    message,
+    error: "rate-limit",
+  };
+}
+
+/**
  * Manages a namespace collection of errors and provides a Fastify error handler middleware.
  */
 export class ErrorsCollection {
@@ -236,7 +262,14 @@ export class ErrorsCollection {
    * @param message - Static error message.
    */
   public createError(slug: string, statusCode: number, message: string) {
-    return new CustomError(this, slug, statusCode, message);
+    const error = new CustomError(this, slug, statusCode, message);
+
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(error, this.createError);
+    }
+
+
+    return error;
   }
 
   /**
@@ -260,6 +293,13 @@ export class ErrorsCollection {
     ) => {
       const collectionIds = safeCollections.map(c => c.id);
 
+      if (isRateLimitError(error)) {
+        request.log.warn(error);
+
+        return reply
+          .status(429)
+          .send(rateLimitErrorResponse(error.message));
+      }
 
       if (error instanceof CustomError) {
         request.log.error(error.toLog());
@@ -358,8 +398,13 @@ export class ErrorsSet<T extends { [K in keyof T]-?: [number, string] }> extends
    */
   public error<S extends keyof T & string>(slug: S): CustomError {
     const error = this._errors[slug];
+    const errorInstance = super.createError(slug, error[0], error[1]);
 
-    return super.createError(slug, error[0], error[1]);
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(errorInstance, this.error);
+    }
+
+    return errorInstance;
   }
 }
 

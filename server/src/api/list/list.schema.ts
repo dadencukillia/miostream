@@ -1,5 +1,5 @@
 import Type from "typebox";
-import { ErrorResponse } from "@utils/errorsCollection";
+import { ErrorResponse } from "@lib/errorsCollection";
 
 export const TAG_LIST = "list";
 
@@ -103,7 +103,7 @@ export const ListUnitWithAnimeResponse = Type.Object({
 	slug: Type.String(),
 	titleUa: Type.String(),
 	titleEn: Type.String(),
-	coverUrl: Type.String(),
+	coverUrl: Type.String({ description: "Reserved for cover delivery; currently always an empty string, even when a cover ID exists." }),
 	watchedEpisodes: Type.Integer({ minimum: 0 }),
 	repeatTimes: Type.Integer({ minimum: 0 }),
 	startedWatching: Type.String({ format: "date" }),

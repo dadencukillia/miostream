@@ -7,7 +7,7 @@ import {
   ErrorsCollection,
   ErrorsSet,
   fastifyErrSerializer,
-} from "@utils/errorsCollection";
+} from "@lib/errorsCollection";
 
 describe("ErrorsCollection", () => {
   test("identifies collections by instance even when their names match", () => {
@@ -218,6 +218,25 @@ describe("Fastify error handler", () => {
         ok: false,
         message: passValidationErrors ? "body must have required property 'email'" : "something went wrong",
         error: passValidationErrors ? "validation" : "unexpected-error"
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("formats rate-limit errors with a standardized body", async () => {
+    const app = Fastify();
+    new ErrorsCollection("users").setupErrorHandler(app);
+    app.get("/", () => {
+      throw Object.assign(new Error("rate limit exceeded, retry in 1 minute"), { statusCode: 429 });
+    });
+    try {
+      const response = await app.inject("/");
+      expect(response.statusCode).toBe(429);
+      expect(response.json()).toEqual({
+        ok: false,
+        message: "rate limit exceeded, retry in 1 minute",
+        error: "rate-limit",
       });
     } finally {
       await app.close();

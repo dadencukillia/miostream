@@ -2,6 +2,8 @@ import { sleep } from "bun";
 import type { FastifyInstance } from "fastify";
 import fp from "fastify-plugin";
 
+export type ConnectionClient<T> = T extends Connection<infer Client> ? Client : never;
+
 /**
  * Interface representing an external connection wrapper (e.g., S3, Postgres, Redis).
  */

@@ -1,5 +1,5 @@
 import { CreateBucketCommand, HeadBucketCommand, NoSuchBucket, NotFound, S3Client } from "@aws-sdk/client-s3";
-import type { Connection } from "@utils/connector";
+import type { Connection } from "@lib/connector";
 import * as config from "@config";
 
 /**
@@ -30,7 +30,7 @@ async function initBucket(client: S3Client, name: string): Promise<void> {
   * @param client - The S3 client instance
   */
 async function configureS3(client: S3Client) {
-  const requiredBuckets = ["avatars"];
+  const requiredBuckets = ["avatars", "previews", "anime-covers", "personalization"];
 
   await Promise.all(requiredBuckets.map(b => initBucket(client, b)));
 }

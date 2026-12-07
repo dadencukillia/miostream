@@ -6,7 +6,7 @@ import {
     DateTimeType,
     BigIntIdResponseType
 } from "@utils/types";
-import { ErrorResponse } from "@utils/errorsCollection";
+import { ErrorResponse } from "@lib/errorsCollection";
 
 // Tags
 export const TAG_USER = "User";
@@ -41,10 +41,9 @@ export const UserResponse = Type.Object({
         description: "Short profile biography",
         examples: ["Variety streamer and tech enthusiast"]
     }),
-    avatarId: Nullable(Type.String({
-        format: "uuid",
-        description: "UUID of user avatar image stored in S3 (null if not set)",
-        examples: ["01a1bba1-8f21-73cc-b596-6fa8d2dde341"]
+    avatarUrl: Nullable(Type.String({
+        description: "URL to user avatar image (null if not set)",
+        examples: ["/cdn/avatar/01a1bba1-8f21-73cc-b596-6fa8d2dde341.webp"]
     })),
     maxStreak: Type.Integer({
         minimum: 0,
@@ -376,6 +375,20 @@ export const UpdateUserProfileSchema = {
     },
 } as const;
 
+export const CreditUserStreakSchema = {
+    tags: [TAG_USER],
+    summary: "Credit daily watch streak",
+    description: "Records today's watch activity for the authenticated user and updates the current and maximum streak. Calling it again on the same day is idempotent.",
+    response: {
+        200: UserResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        500: ErrorResponse,
+    },
+} as const;
+
 export const UpdateUserAvatarSchema = {
     tags: [TAG_USER],
     summary: "Upload user avatar",
@@ -409,19 +422,6 @@ export const UpdateUserCustomizationSchema = {
     body: UpdateUserCustomizationRequestPayload,
     response: {
         200: UserResponse,
-        400: ErrorResponse,
-        404: ErrorResponse,
-        500: ErrorResponse,
-    },
-} as const;
-
-export const UpdateUserPasswordSchema = {
-    tags: [TAG_USER],
-    summary: "Change account password",
-    description: "Changes password for the authenticated user.",
-    body: UpdateUserPasswordRequestPayload,
-    response: {
-        204: Type.Null({ description: "Password changed successfully" }),
         400: ErrorResponse,
         404: ErrorResponse,
         500: ErrorResponse,

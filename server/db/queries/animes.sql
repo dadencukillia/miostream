@@ -93,6 +93,10 @@ ORDER BY
     a.anime_id DESC
 LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
 
+-- name: GetAnimesByIds :many
+SELECT * FROM public.animes
+WHERE anime_id = ANY(@ids_list::uuid[]);
+
 -- name: CountAnimes :one
 SELECT COUNT(*)::int AS total
 FROM public.animes a
@@ -242,8 +246,8 @@ ORDER BY "year_released" DESC;
 -- name: UpdateAnimeById :one
 UPDATE public.animes
 SET
-    "slug"                 = COALESCE(@slug::text, slug),
-    "title_ua"             = COALESCE(@title_ua::text, title_ua),
+    "slug"                 = COALESCE(sqlc.narg('slug')::text, slug),
+    "title_ua"             = COALESCE(sqlc.narg('title_ua')::text, title_ua),
     "title_en"             = COALESCE(sqlc.narg('title_en')::text, title_en),
     "title_original"       = COALESCE(sqlc.narg('title_original')::text, title_original),
     "anime_description"    = COALESCE(sqlc.narg('anime_description')::text, anime_description),
@@ -282,33 +286,29 @@ SET
         WHEN 'anime_status' = ANY(sqlc.arg('null_fields')::text[]) THEN NULL
         ELSE COALESCE(sqlc.narg('anime_status')::anime_status_enum, anime_status)
     END,
-    "anime_format"         = COALESCE(@anime_format::anime_format_enum, anime_format),
-    "available"            = COALESCE(@available::boolean, available),
-    "updated_at"           = NOW()
+    "anime_format"         = COALESCE(sqlc.narg('anime_format')::anime_format_enum, anime_format),
+    "available"            = COALESCE(sqlc.narg('available')::boolean, available)
 WHERE "anime_id" = @anime_id::uuid
 RETURNING *;
 
 -- name: UpdateAnimeStatusById :one
 UPDATE public.animes
 SET
-    "anime_status" = @anime_status::anime_status_enum,
-    "updated_at"   = NOW()
+    "anime_status" = @anime_status::anime_status_enum
 WHERE "anime_id" = @anime_id::uuid
 RETURNING *;
 
 -- name: UpdateAnimeAvailableById :one
 UPDATE public.animes
 SET
-    "available"  = @available::boolean,
-    "updated_at" = NOW()
+    "available"  = @available::boolean
 WHERE "anime_id" = @anime_id::uuid
 RETURNING *;
 
 -- name: IncrementAnimeEpisodesById :one
 UPDATE public.animes
 SET
-    "episodes_count" = GREATEST(episodes_count, @episodes_count::smallint),
-    "updated_at"     = NOW()
+    "episodes_count" = GREATEST(episodes_count, @episodes_count::smallint)
 WHERE "anime_id" = @anime_id::uuid
 RETURNING *;
 

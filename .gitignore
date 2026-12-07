@@ -2,3 +2,6 @@
 .env*
 !.env.example
 !.env.test
+caddy/
+/package.json
+/bun.lock
