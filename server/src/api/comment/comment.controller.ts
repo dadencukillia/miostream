@@ -18,7 +18,8 @@ export const getComments = async (
     const comments = await services.getComments(
         request.server.pg,
         request.params.animeId,
-        request.query
+        request.query,
+        request.server.redis
     );
 
     return reply.status(200).send(transformOk(comments));
@@ -43,7 +44,8 @@ export const postComment = async (
         request.server.pg,
         request.params.animeId,
         request.auth!.userId,
-        request.body
+        request.body,
+        request.server.redis
     );
 
     return reply.status(201).send(transformOk(comment));
@@ -69,7 +71,8 @@ export const updateComment = async (
         request.params.animeId,
         request.params.commentId,
         request.auth!.userId,
-        request.body
+        request.body,
+        request.server.redis
     );
 
     return reply.status(200).send(transformOk(comment));
@@ -92,7 +95,8 @@ export const deleteComment = async (
         request.params.animeId,
         request.params.commentId,
         request.auth!.userId,
-        isPrivileged
+        isPrivileged,
+        request.server.redis
     );
 
     return reply.status(204).send(null);

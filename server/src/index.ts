@@ -28,6 +28,7 @@ program
       modules: [
         "api",
         "cdn",
+        "websocket",
         options.healthcheck ? "healthcheck" : null,
         options.openapi || options.scalar ? "openapi" : null,
         options.scalar ? "openapiui" : null,
@@ -38,8 +39,9 @@ program
 
     const fastify = webserver._pureFastifyInstance();
     await webserver._fastifyRegisterConnections(fastify);
+    await webserver._fastifyAddConstraints(fastify);
     await webserver._fastifyRegisterModules(fastify);
-    
+
     if (options.migration) {
       const migrator = new Migrator(fastify.pg, config.MIGRATIONS_DIRECTORY)
       await migrator.ensureMigrationsTable();
@@ -133,7 +135,7 @@ meiliCommand
       const jsonContent = await file.json();
       let animes: AnimeIndexEntry[] = [];
 
-      const check = (a: any): AnimeIndexEntry|false => {
+      const check = (a: any): AnimeIndexEntry | false => {
         if (a.animeId === undefined || typeof a.animeId !== "string") return false;
         if (a.titleUa === undefined || typeof a.titleUa !== "string") return false;
         if (a.titleEn === undefined || typeof a.titleEn !== "string") return false;
@@ -159,7 +161,7 @@ meiliCommand
       } else {
         const checked = check(jsonContent);
         if (checked === false) throw new Error("invalid format");
-        animes = [ checked ];
+        animes = [checked];
       }
 
       await cliAddAnimes(animes);
@@ -254,7 +256,7 @@ migrationCommand
     const pool = new Pool({ connectionString: config.DB_URL });
     let skip = 0;
 
-    while(true) {
+    while (true) {
       const migration = await Migrator.getMigration(pool, opts.schema, skip++);
 
       if (!migration) {

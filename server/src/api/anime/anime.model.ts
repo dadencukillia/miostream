@@ -1,8 +1,9 @@
 import { generateTransformer } from "@lib/modelTransformer";
+import type { RedisClientPoolType } from "redis";
 import type {
 	AgeRestrictionType,
 	AnimeFormatType,
-	AnimeSearchResponseType,
+	AnimeSearchResponseItemType,
 	AnimeStatusType,
 	GenreType,
 } from "./anime.dto";
@@ -12,14 +13,13 @@ import {
 	GENRES,
 	MPAA_RATINGS,
 } from "./anime.schema";
+import { redisCacheScoreByMalID } from "./score.repo";
 
 const includes = (values: readonly string[], value: string) =>
 	values.includes(value);
 
-export const toCoverUrl = (animeId: string): string => {
-	return `/cdn/anime/${animeId}.webp`;
-
-};
+export const toCoverUrl = (coverId: string | null): string =>
+	coverId === null ? "" : `/cdn/anime/${coverId}.webp`;
 
 const toAgeRestriction = (value: string | null): AgeRestrictionType | null =>
 	value !== null && includes(MPAA_RATINGS, value)
@@ -43,30 +43,55 @@ const toGenres = (values: string[] | null): GenreType[] =>
 export type AnimeTransformInput = {
 	animeId: string;
 	coverId: string | null;
-	hikkaId: string | null;
-	imdbId: string | null;
 	malId: string | null;
 	anilistId: string | null;
+	hikkaId: string | null;
+	imdbId: string | null;
 	ageRestriction: string | null;
 	animeStatus: string | null;
 	animeFormat: string;
 	genres: string[] | null;
 };
 
-export const toAnimeModel = generateTransformer({
+const toAnimeModelBase = generateTransformer({
 	delete: ["coverId"],
 	map: (row: AnimeTransformInput) => ({
 		coverUrl: toCoverUrl(row.animeId),
-		hikkaId: toExternalId(row.hikkaId),
-		imdbId: toExternalId(row.imdbId),
 		malId: row.malId === null ? null : Number(row.malId),
 		anilistId: row.anilistId === null ? null : Number(row.anilistId),
+		hikkaId: toExternalId(row.hikkaId),
+		imdbId: toExternalId(row.imdbId),
+		score: null as number | null,
 		ageRestriction: toAgeRestriction(row.ageRestriction),
 		animeStatus: toAnimeStatus(row.animeStatus),
 		animeFormat: toAnimeFormat(row.animeFormat),
 		genres: toGenres(row.genres),
 	}),
 });
+
+const SCORE_LOOKUP_TIMEOUT_MS = 1500;
+
+export async function toAnimeModel<T extends AnimeTransformInput>(
+	row: T,
+	redis?: RedisClientPoolType,
+): Promise<ReturnType<typeof toAnimeModelBase<T>>> {
+	const anime = toAnimeModelBase(row);
+	if (anime.malId === null || !redis) return anime;
+
+	try {
+		return {
+			...anime,
+			score: await redisCacheScoreByMalID(
+				anime.malId,
+				redis,
+				undefined,
+				AbortSignal.timeout(SCORE_LOOKUP_TIMEOUT_MS),
+			),
+		};
+	} catch {
+		return anime;
+	}
+}
 
 export type AnimeTransformSearchResultInput = {
   animeId: string,
@@ -81,7 +106,7 @@ export type AnimeTransformSearchResultInput = {
   animeFormat: string;
 };
 
-export type AnimeTransformSearchResultOutput = AnimeSearchResponseType[number];
+export type AnimeTransformSearchResultOutput = AnimeSearchResponseItemType;
 
 export const toAnimeSearchModel = <T extends AnimeTransformSearchResultInput>(input: T): AnimeTransformSearchResultOutput => {
   return {

@@ -3,7 +3,7 @@ import { FastifyInstance } from "fastify";
 
 export const fastifyInstance = async (): Promise<FastifyInstance> => {
   const webserver = new FastifyWebServer({
-    modules: ["api", "cdn"]
+    modules: ["api", "cdn", "websocket"]
   });
   const fastifyInstance = webserver._pureFastifyInstance();
   await webserver._fastifyRegisterConnections(fastifyInstance);

@@ -131,7 +131,7 @@ const genresSchema = Type.Array(StringEnum(GENRES), {
 	description: "Anime genres (in the `genres` table)",
 });
 
-export const AnimeResponse = Type.Object(
+export const AnimeItemResponse = Type.Object(
 	{
 		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
@@ -146,6 +146,7 @@ export const AnimeResponse = Type.Object(
 		anilistId: Nullable(Type.Integer({ description: "AniList ID" })),
 		hikkaId: Nullable(Type.String({ description: "Hikka ID" })),
 		imdbId: Nullable(Type.String({ description: "IMDb ID" })),
+		score: Nullable(Type.Number({ minimum: 0, maximum: 10, description: "Anime score (0-10)" })),
 		yearReleased: Nullable(Type.Integer({ description: "Year of release" })),
 		avgEpisodeDuration: Type.Integer({ minimum: 0, description: "Average episode duration in minutes" }),
 		episodesCount: Type.Integer({ minimum: 0, description: "Total number of episodes" }),
@@ -173,6 +174,7 @@ export const AnimeResponse = Type.Object(
 				anilistId: null,
 				hikkaId: null,
 				imdbId: null,
+				score: null,
 				yearReleased: 2020,
 				avgEpisodeDuration: 24,
 				episodesCount: 12,
@@ -186,10 +188,16 @@ export const AnimeResponse = Type.Object(
 	},
 );
 
-const AnimeEntry = Type.Omit(AnimeResponse, ["ok"], {
-	additionalProperties: false,
-	description: "Anime catalog entry",
-});
+export const AnimeResponse = Type.Object(
+	{
+		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
+		...AnimeItemResponse.properties,
+	},
+	{
+		additionalProperties: false,
+		description: "Successful anime response",
+	},
+);
 
 export const AnimeSearchResponseItem = Type.Object({
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
@@ -295,7 +303,7 @@ export const CreateAnimeRequestPayload = Type.Object(
 		productionStudio: Type.Optional(Type.String({ description: "Production studio name" })),
 		malId: Type.Optional(Nullable(Type.Integer({ minimum: 1 }))),
 		anilistId: Type.Optional(Nullable(Type.Integer({ minimum: 1 }))),
-		hikkaId: Type.Optional(Nullable(Type.String({ minLength: 1}))),
+		hikkaId: Type.Optional(Nullable(Type.String({ minLength: 1 }))),
 		imdbId: Type.Optional(Nullable(Type.String({ minLength: 1, maxLength: 32 }))),
 		yearReleased: Type.Optional(
 			Nullable(Type.Integer({ minimum: 1900 })),
@@ -370,8 +378,8 @@ export const PaginationResponse = Type.Object(
 
 export const AnimeListResponse = Type.Object(
 	{
-		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
-		items: Type.Array(AnimeEntry, { description: "List of anime entries" }),
+	ok: Type.Literal(true, { description: "Indicates a successful operation" }),
+		items: Type.Array(AnimeItemResponse, { description: "List of anime entries" }),
 		pagination: PaginationResponse,
 	},
 	{

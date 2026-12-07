@@ -1,19 +1,39 @@
 import type { Pool } from "pg";
+import type { RedisClientPoolType } from "redis";
 import * as commentsSqlc from "@sqlc/comments_sql";
 import { CommentErrors } from "./comment.errors";
 import type * as dto from "./comment.dto";
 import { commentTransformAuthor } from "./comment.model";
+import { cacheBumpVersion, cacheGetJson, cacheGetVersion, cacheSetJson } from "@utils/cache";
 
 const DB_INVALID_ID_CODES: readonly string[] = ["22P02", "22003"];
 const DB_INVALID_INPUT_CODES: readonly string[] = ["23514", "22P02", "22003", "22001"];
+const COMMENTS_CACHE_TTL_SECONDS = 120;
+
+const commentsVersionKey = (animeId: string): string =>
+    `cache:comments:ver:${animeId.trim().toLowerCase()}`;
+
+const commentsPageKey = (
+    animeId: string,
+    version: string,
+    cursor: string,
+    limit: number
+): string => `cache:comments:${animeId.trim().toLowerCase()}:v${version}:c${cursor}:l${limit}`;
 
 export const getComments = async (
     client: Pool,
     animeId: string,
-    query: dto.GetCommentsRequestQueriesType
+    query: dto.GetCommentsRequestQueriesType,
+    redis?: RedisClientPoolType
 ): Promise<dto.CommentsType> => {
     const maxCount = query.limit ?? 20;
     const lastLoadedId = query.cursor ?? "0";
+
+    const version = await cacheGetVersion(redis, commentsVersionKey(animeId));
+    const cacheKey = version ? commentsPageKey(animeId, version, lastLoadedId, maxCount) : null;
+
+    const cached = cacheKey ? await cacheGetJson<dto.CommentsType>(redis, cacheKey) : null;
+    if (cached) return cached;
 
     let commentsRaw: commentsSqlc.GetCommentsByAnimeIdRow[];
 
@@ -35,17 +55,21 @@ export const getComments = async (
     const lastComment = commentsRaw.length === maxCount ? commentsRaw[commentsRaw.length - 1] : undefined;
     const nextCursor = lastComment ? String(lastComment.commentId) : null;
 
-    return {
+    const result: dto.CommentsType = {
         comments,
         nextCursor,
     };
+
+    if (cacheKey) await cacheSetJson(redis, cacheKey, result, COMMENTS_CACHE_TTL_SECONDS);
+    return result;
 };
 
 export const postComment = async (
     client: Pool,
     animeId: string,
     authorId: string,
-    data: dto.PostCommentRequestPayloadType
+    data: dto.PostCommentRequestPayloadType,
+    redis?: RedisClientPoolType
 ): Promise<dto.CommentType> => {
     let created: commentsSqlc.CreateCommentRow | null;
 
@@ -69,6 +93,7 @@ export const postComment = async (
         throw CommentErrors.error("comment-db-error");
     }
 
+    await cacheBumpVersion(redis, commentsVersionKey(animeId));
     return commentTransformAuthor(created);
 };
 
@@ -77,7 +102,8 @@ export const updateComment = async (
     animeId: string,
     commentId: string,
     authorId: string,
-    data: dto.UpdateCommentRequestPayloadType
+    data: dto.UpdateCommentRequestPayloadType,
+    redis?: RedisClientPoolType
 ): Promise<dto.CommentType> => {
     let updated: commentsSqlc.UpdateCommentRow | null;
 
@@ -99,6 +125,7 @@ export const updateComment = async (
         throw CommentErrors.error("comment-not-found");
     }
 
+    await cacheBumpVersion(redis, commentsVersionKey(animeId));
     return commentTransformAuthor(updated);
 };
 
@@ -107,7 +134,8 @@ export const deleteComment = async (
     animeId: string,
     commentId: string,
     userId: string,
-    isPrivileged: boolean
+    isPrivileged: boolean,
+    redis?: RedisClientPoolType
 ): Promise<void> => {
     let deleted: commentsSqlc.DeleteCommentRow | null;
 
@@ -128,4 +156,6 @@ export const deleteComment = async (
     if (!deleted) {
         throw CommentErrors.error("comment-not-found");
     }
+
+    await cacheBumpVersion(redis, commentsVersionKey(animeId));
 };

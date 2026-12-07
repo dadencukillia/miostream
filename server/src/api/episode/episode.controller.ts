@@ -1,5 +1,4 @@
 import { FastifyReply, FastifyRequest } from "fastify";
-import "@context";
 import {
   AnimeIdRequestParamsType,
   CreateEpisodeRequestPayloadType,
@@ -30,7 +29,11 @@ export const getEpisodesList = async (
     Reply: GetEpisodeListReturnType
   }>
 ) => {
-  const tree = await services.getEpisodesTreeByAnime(request.server.pg, request.params.animeId);
+  const tree = await services.getEpisodesTreeByAnime(
+    request.server.pg,
+    request.params.animeId,
+    request.server.redis
+  );
   return reply.send(tree);
 };
 
@@ -47,7 +50,8 @@ export const getEpisode = async (
   const episode = await services.getEpisodeById(
     request.server.pg,
     request.params.animeId,
-    request.params.episodeId.toString()
+    request.params.episodeId.toString(),
+    request.server.redis
   );
 
   return reply.send({
@@ -73,10 +77,14 @@ export const postEpisode = async (
       .withDetails(request.body.localizationType);
   }
 
-  const createdEpisode = await services.safeCreateEpisode(request.server.pg, {
-    ...request.body,
-    animeId: request.params.animeId
-  });
+  const createdEpisode = await services.safeCreateEpisode(
+    request.server.pg,
+    {
+      ...request.body,
+      animeId: request.params.animeId
+    },
+    request.server.redis
+  );
   return reply.status(201).send(createdEpisode);
 };
 
@@ -101,10 +109,15 @@ export const setEpisodeAfter = async (
     request.server.pg,
     request.params.episodeId.toString(),
     prevEpisodeId,
-    request.params.animeId
+    request.params.animeId,
+    request.server.redis
   );
 
-  const animeList = await services.getEpisodesTreeByAnime(request.server.pg, request.params.animeId);
+  const animeList = await services.getEpisodesTreeByAnime(
+    request.server.pg,
+    request.params.animeId,
+    request.server.redis
+  );
   return reply.send(animeList);
 };
 
@@ -125,11 +138,15 @@ export const putEpisode = async (
       .withDetails(request.body.newLocalizationType);
   }
 
-  const updatedEpisode = await services.safePutEpisode(request.server.pg, {
-    ...request.body,
-    episodeId: request.params.episodeId.toString(),
-    animeId: request.params.animeId
-  });
+  const updatedEpisode = await services.safePutEpisode(
+    request.server.pg,
+    {
+      ...request.body,
+      episodeId: request.params.episodeId.toString(),
+      animeId: request.params.animeId
+    },
+    request.server.redis
+  );
   return reply.send(updatedEpisode);
 };
 
@@ -146,7 +163,8 @@ export const deleteEpisode = async (
   await services.safeDeleteEpisode(
     request.server.pg,
     request.params.episodeId.toString(),
-    request.params.animeId
+    request.params.animeId,
+    request.server.redis
   );
 
   return reply.status(204).send(null);
