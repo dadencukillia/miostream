@@ -602,6 +602,7 @@ FROM target_user tu
 LEFT JOIN list_stats ls ON ls.user_id = tu.user_id
 LEFT JOIN comment_stats cs ON cs.user_id = tu.user_id
 LEFT JOIN genre_stats gs ON gs.user_id = tu.user_id AND gs.rn = 1;
+
 -- name: ClearUsersProfileFrameBySlug :exec
 UPDATE public.users
 SET

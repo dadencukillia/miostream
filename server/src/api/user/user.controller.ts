@@ -213,7 +213,8 @@ export const updateUserCustomization = async (
         const user = await services.updateUserCustomization(
             request.server.pg,
             request.auth!.userId,
-            request.body
+            request.body,
+            request.server.redis
         );
         return reply.status(200).send(transformOk(user));
     } finally {

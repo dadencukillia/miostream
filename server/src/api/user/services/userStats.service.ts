@@ -4,11 +4,7 @@ import * as usersSqlc from "@sqlc/users_sql";
 import { cacheDel, cacheGetJson, cacheSetJson } from "@utils/cache";
 import { UserErrors } from "../user.errors";
 import type * as dto from "../user.dto";
-import {
-    userTransformAvatarUrl,
-    userTransformStreak,
-    userTransformStats
-} from "../user.model";
+import { toUserModel, userTransformStats } from "../user.model";
 
 const USER_STATS_CACHE_TTL_SECONDS = 60;
 
@@ -48,7 +44,7 @@ export const getPublicUserStatsById = async (
 
     if (!row) throw UserErrors.error("user-not-found");
 
-    const transformed = userTransformAvatarUrl(userTransformStreak(userTransformStats(row)));
+    const transformed = toUserModel(userTransformStats(row));
     await cacheUserStats(redis, transformed);
     return transformed;
 };
@@ -87,7 +83,7 @@ export const getPublicUserStatsByNickname = async (
 
     if (!row) throw UserErrors.error("user-not-found");
 
-    const transformed = userTransformAvatarUrl(userTransformStreak(userTransformStats(row)));
+    const transformed = toUserModel(userTransformStats(row));
     await cacheUserStats(redis, transformed);
     return transformed;
 };

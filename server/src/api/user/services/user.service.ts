@@ -10,7 +10,10 @@ import { cacheDel, cacheGetJson, cacheSetJson } from "@utils/cache";
 import { MS_PER_DAY, parseCalendarDateToUtcMs } from "@utils/time";
 import { getTodayUtcMsInTimezone } from "@utils/timezones";
 import { userStatsByIdCacheKey } from "./userStats.service";
-import { toUserModel, userTransformPublic } from "../user.model";
+import {
+    toUserModel,
+    userTransformPublic,
+} from "../user.model";
 
 const DB_INVALID_INPUT_CODES: readonly string[] = ["23514", "22P02", "22003", "22001"];
 const DB_INVALID_ENUM_CODES: readonly string[] = ["23514", "22P02"];
@@ -314,6 +317,7 @@ export const updateUserProfile = async (
         await cacheDel(redis, userByNicknameCacheKey(previousCached.nickname));
     }
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 
@@ -380,8 +384,8 @@ export const creditUserStreak = async (
         }
 
         if (updated) {
-            const transformed = userTransformAvatarUrl(userTransformStreak(updated));
-            await cacheUserProfile(redis, transformed);
+            const transformed = toUserModel(updated);
+            await cacheDel(redis, userByIdCacheKey(userId), userStatsByIdCacheKey(userId));
             return transformed;
         }
     }
@@ -417,6 +421,7 @@ export const updateUserCustomization = async (
     if (!user) throw UserErrors.error("user-not-found");
     const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 
@@ -481,6 +486,7 @@ export const updateUserStatus = async (
     if (!user) throw UserErrors.error("user-not-found");
     const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 
@@ -507,6 +513,7 @@ export const updateUserRole = async (
     if (!user) throw UserErrors.error("user-not-found");
     const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 
