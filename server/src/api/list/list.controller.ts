@@ -16,7 +16,8 @@ export const createListUnit = async (
 	const result = await listService.createListUnit(
 		request.server.pg,
 		userId,
-		request.body
+		request.body,
+		request.server.redis
 	);
 
 	return reply.status(201).send({ ok: true, ...result });
@@ -50,7 +51,8 @@ export const updateListUnit = async (
 		request.server.pg,
 		userId,
 		request.params.animeId,
-		request.body
+		request.body,
+		request.server.redis
 	);
 
 	return reply.status(200).send({ ok: true, ...result });
@@ -70,7 +72,8 @@ export const deleteListUnit = async (
 	await listService.deleteListUnit(
 		request.server.pg,
 		userId,
-		request.params.animeId
+		request.params.animeId,
+		request.server.redis
 	);
 
 	return reply.status(200).send({ ok: true });
@@ -95,7 +98,8 @@ export const getListUnits = async (
 	const result = await listService.getListUnits(
 		request.server.pg,
 		request.params.userId,
-		request.query
+		request.query,
+		request.server.redis
 	);
 
 	return reply.status(200).send({ ok: true, ...result });

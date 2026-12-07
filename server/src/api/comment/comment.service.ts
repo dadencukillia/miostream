@@ -30,9 +30,9 @@ export const getComments = async (
     const lastLoadedId = query.cursor ?? "0";
 
     const version = await cacheGetVersion(redis, commentsVersionKey(animeId));
-    const cacheKey = commentsPageKey(animeId, version, lastLoadedId, maxCount);
+    const cacheKey = version ? commentsPageKey(animeId, version, lastLoadedId, maxCount) : null;
 
-    const cached = await cacheGetJson<dto.CommentsType>(redis, cacheKey);
+    const cached = cacheKey ? await cacheGetJson<dto.CommentsType>(redis, cacheKey) : null;
     if (cached) return cached;
 
     let commentsRaw: commentsSqlc.GetCommentsByAnimeIdRow[];
@@ -60,7 +60,7 @@ export const getComments = async (
         nextCursor,
     };
 
-    await cacheSetJson(redis, cacheKey, result, COMMENTS_CACHE_TTL_SECONDS);
+    if (cacheKey) await cacheSetJson(redis, cacheKey, result, COMMENTS_CACHE_TTL_SECONDS);
     return result;
 };
 

@@ -1,5 +1,13 @@
 import type { RedisClientPoolType } from "redis";
 
+const CACHE_COMMAND_TIMEOUT_MS = 1_000;
+
+const withCacheDeadline = (redis: RedisClientPoolType): RedisClientPoolType =>
+    redis.withCommandOptions({
+        timeout: CACHE_COMMAND_TIMEOUT_MS,
+        rejectInFlight: true,
+    });
+
 export type CacheLookup<T> =
     | { hit: true; value: T }
     | { hit: false };
@@ -16,7 +24,7 @@ export async function cacheGetJsonEntry<T>(
     if (!redis) return { hit: false };
 
     try {
-        const raw = await redis.get(key);
+        const raw = await withCacheDeadline(redis).get(key);
         if (raw === null) return { hit: false };
         return { hit: true, value: JSON.parse(raw) as T };
     } catch {
@@ -55,7 +63,7 @@ export async function cacheSetJson(
     if (ttl <= 0) return;
 
     try {
-        await redis.set(key, JSON.stringify(value), {
+        await withCacheDeadline(redis).set(key, JSON.stringify(value), {
             expiration: { type: "EX", value: ttl },
         });
     } catch {
@@ -70,22 +78,22 @@ export async function cacheDel(
     if (!redis || keys.length === 0) return;
 
     try {
-        await redis.del(keys);
+        await withCacheDeadline(redis).del(keys);
     } catch {
-        // Ignore cache invalidation errors; TTL bounds staleness
     }
 }
 
+// Returns null when the version cannot be read because Redis is unavailable.
 export async function cacheGetVersion(
     redis: RedisClientPoolType | undefined,
     key: string
-): Promise<string> {
-    if (!redis) return "0";
+): Promise<string | null> {
+    if (!redis) return null;
 
     try {
-        return (await redis.get(key)) ?? "0";
+        return (await withCacheDeadline(redis).get(key)) ?? "0";
     } catch {
-        return "0";
+        return null;
     }
 }
 
@@ -97,7 +105,10 @@ export async function cacheBumpVersion(
     if (!redis) return;
 
     try {
-        await redis.incr(key);
+
+        await withCacheDeadline(redis).set(key, crypto.randomUUID(), {
+            expiration: { type: "EX", value: ttlSeconds },
+        });
     } catch {
     }
 }

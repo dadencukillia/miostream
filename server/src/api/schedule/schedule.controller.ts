@@ -18,7 +18,8 @@ export const updateUpcomingEpisode = async (
     const updated = await services.updateUpcomingEpisode(
         request.server.pg,
         request.params.upcomingEpisodeId,
-        request.body
+        request.body,
+        request.server.redis
     );
 
     return reply.status(200).send(updated);
@@ -32,7 +33,8 @@ export const deleteUpcomingEpisode = async (
 ) => {
     await services.deleteUpcomingEpisode(
         request.server.pg,
-        request.params.upcomingEpisodeId
+        request.params.upcomingEpisodeId,
+        request.server.redis
     );
 
     return reply.status(200).send({ ok: true });
@@ -49,7 +51,8 @@ export const getUpcomingEpisodes = async (
 ) => {
     const result = await services.getUpcomingEpisodes(
         request.server.pg,
-        request.query
+        request.query,
+        request.server.redis
     );
 
     return reply.status(200).send(result);
@@ -70,7 +73,8 @@ export const createUpcomingEpisode = async (
 
     const created = await services.createUpcomingEpisode(
         request.server.pg,
-        request.body
+        request.body,
+        request.server.redis
     );
 
     return reply.status(201).send(created);
