@@ -195,7 +195,7 @@ export const getUserByNickname = async (
 
     let user;
     try {
-        user = await usersSqlc.getUserByNickname(client, { nickname });
+        user = await usersSqlc.getUserByNickname(client, { nickname: normalizedNick });
     } catch (e: any) {
         throw UserErrors.error("user-db-error").withDetails(e);
     }

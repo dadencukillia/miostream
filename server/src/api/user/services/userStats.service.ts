@@ -76,7 +76,7 @@ export const getPublicUserStatsByNickname = async (
 
     let row: usersSqlc.GetPublicUserProfileWithStatsByNicknameRow | null;
     try {
-        row = await usersSqlc.getPublicUserProfileWithStatsByNickname(client, { nickname });
+        row = await usersSqlc.getPublicUserProfileWithStatsByNickname(client, { nickname: normalizedNick });
     } catch (e: any) {
         throw UserErrors.error("user-db-error").withDetails(e);
     }
