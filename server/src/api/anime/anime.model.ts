@@ -106,7 +106,7 @@ export type AnimeTransformSearchResultInput = {
   animeFormat: string;
 };
 
-export type AnimeTransformSearchResultOutput = AnimeSearchResponseType["items"][number];
+export type AnimeTransformSearchResultOutput = AnimeSearchResponseItemType;
 
 export const toAnimeSearchModel = <T extends AnimeTransformSearchResultInput>(input: T): AnimeTransformSearchResultOutput => {
   return {
