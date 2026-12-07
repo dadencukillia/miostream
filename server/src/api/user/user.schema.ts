@@ -254,24 +254,6 @@ export const UpdateUserCustomizationRequestPayload = Type.Object({
     description: "Payload for profile cosmetic customization. At least one property must be specified"
 });
 
-export const UpdateUserPasswordRequestPayload = Type.Object({
-    oldPassword: Type.String({
-        minLength: 8,
-        maxLength: 72,
-        description: "Current account password",
-        examples: ["OldP@ssw0rd123"]
-    }),
-    newPassword: Type.String({
-        minLength: 8,
-        maxLength: 72,
-        description: "New account password (8 to 72 characters; must differ from oldPassword)",
-        examples: ["NewStrongerP@ssw0rd!"]
-    })
-}, {
-    additionalProperties: false,
-    description: "Payload for changing the account password"
-});
-
 export const UpdateUserStatusRequestPayload = Type.Object({
     userStatus: StringEnum(USER_STATUS, {
         description: "New account standing status (active, banned, or deactivated)",

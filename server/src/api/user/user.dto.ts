@@ -27,7 +27,6 @@ export type UserLinkIdRequestParamsType = Static<typeof userSchema.UserLinkIdReq
 export type CreateUserRequestPayloadType = Static<typeof userSchema.CreateUserRequestPayload>;
 export type UpdateUserProfileRequestPayloadType = Static<typeof userSchema.UpdateUserProfileRequestPayload>;
 export type UpdateUserCustomizationRequestPayloadType = Static<typeof userSchema.UpdateUserCustomizationRequestPayload>;
-export type UpdateUserPasswordRequestPayloadType = Static<typeof userSchema.UpdateUserPasswordRequestPayload>;
 export type UpdateUserStatusRequestPayloadType = Static<typeof userSchema.UpdateUserStatusRequestPayload>;
 export type UpdateUserRoleRequestPayloadType = Static<typeof userSchema.UpdateUserRoleRequestPayload>;
 export type UpdateUserAvatarRequestPayloadType = Static<typeof userSchema.UpdateUserAvatarRequestPayload>;

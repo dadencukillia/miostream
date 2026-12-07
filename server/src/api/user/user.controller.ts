@@ -115,7 +115,11 @@ export const creditUserStreak = async (
     request: FastifyRequest<{}>,
     reply: FastifyReply<{ Reply: dto.CreditUserStreakReturnType }>
 ) => {
-    const user = await services.creditUserStreak(request.server.pg, request.auth!.userId);
+    const user = await services.creditUserStreak(
+        request.server.pg,
+        request.auth!.userId,
+        request.server.redis
+    );
     return reply.status(200).send(transformOk(user));
 };
 
