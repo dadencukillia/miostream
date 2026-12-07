@@ -416,3 +416,189 @@ RETURNING
     u."user_status",
     u."created_at",
     u."updated_at";
+
+-- name: GetPublicUserProfileWithStatsById :one
+WITH target_user AS (
+    SELECT
+        "user_id",
+        "nickname",
+        "full_name",
+        "bio",
+        "avatar_id",
+        "max_streak",
+        "timezone",
+        "streak_start_date",
+        "last_watch_date",
+        "profile_frame_url",
+        "profile_background_url",
+        "user_role",
+        "user_status",
+        "created_at",
+        "updated_at"
+    FROM public.users
+    WHERE "user_id" = @user_id::uuid
+    LIMIT 1
+),
+list_stats AS (
+    SELECT
+        lu.user_id,
+        count(*) FILTER (WHERE lu.list_unit_status = 'finished')::int AS finished_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'watching')::int AS watching_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'delayed')::int AS delayed_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'dropped')::int AS dropped_anime_count,
+        coalesce(sum(lu.watched_episodes), 0)::int AS watched_episodes_count,
+        coalesce(sum(lu.watched_episodes * a.avg_episode_duration), 0)::int AS watched_minutes_estimate,
+        count(lu.grade)::int AS rated_anime_count,
+        round(avg(lu.grade)::numeric, 2)::float8 AS avg_grade
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    LEFT JOIN public.animes a ON a.anime_id = lu.anime_id
+    GROUP BY lu.user_id
+),
+comment_stats AS (
+    SELECT
+        c.author_id AS user_id,
+        count(*)::int AS comments_count,
+        count(DISTINCT c.anime_id)::int AS commented_animes_count
+    FROM target_user tu
+    INNER JOIN public.comments c ON c.author_id = tu.user_id
+    GROUP BY c.author_id
+),
+genre_stats AS (
+    SELECT
+        lu.user_id,
+        g.genre_type::text AS favorite_genre,
+        row_number() OVER (
+            PARTITION BY lu.user_id
+            ORDER BY count(*) DESC, g.genre_type ASC
+        ) AS rn
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    INNER JOIN public.genres g ON g.anime_id = lu.anime_id
+    WHERE lu.list_unit_status IN ('finished', 'watching')
+    GROUP BY lu.user_id, g.genre_type
+)
+SELECT
+    tu."user_id",
+    tu."nickname",
+    tu."full_name",
+    tu."bio",
+    tu."avatar_id",
+    tu."max_streak",
+    tu."timezone",
+    tu."streak_start_date",
+    tu."last_watch_date",
+    tu."profile_frame_url",
+    tu."profile_background_url",
+    tu."user_role",
+    tu."user_status",
+    tu."created_at",
+    tu."updated_at",
+    coalesce(ls.finished_anime_count, 0)::int AS finished_anime_count,
+    coalesce(ls.watching_anime_count, 0)::int AS watching_anime_count,
+    coalesce(ls.delayed_anime_count, 0)::int AS delayed_anime_count,
+    coalesce(ls.dropped_anime_count, 0)::int AS dropped_anime_count,
+    coalesce(ls.watched_episodes_count, 0)::int AS watched_episodes_count,
+    coalesce(ls.watched_minutes_estimate, 0)::int AS watched_minutes_estimate,
+    coalesce(ls.rated_anime_count, 0)::int AS rated_anime_count,
+    ls.avg_grade,
+    coalesce(cs.comments_count, 0)::int AS comments_count,
+    coalesce(cs.commented_animes_count, 0)::int AS commented_animes_count,
+    gs.favorite_genre
+FROM target_user tu
+LEFT JOIN list_stats ls ON ls.user_id = tu.user_id
+LEFT JOIN comment_stats cs ON cs.user_id = tu.user_id
+LEFT JOIN genre_stats gs ON gs.user_id = tu.user_id AND gs.rn = 1;
+
+-- name: GetPublicUserProfileWithStatsByNickname :one
+WITH target_user AS (
+    SELECT
+        "user_id",
+        "nickname",
+        "full_name",
+        "bio",
+        "avatar_id",
+        "max_streak",
+        "timezone",
+        "streak_start_date",
+        "last_watch_date",
+        "profile_frame_url",
+        "profile_background_url",
+        "user_role",
+        "user_status",
+        "created_at",
+        "updated_at"
+    FROM public.users
+    WHERE lower("nickname") = lower(@nickname::text)
+    LIMIT 1
+),
+list_stats AS (
+    SELECT
+        lu.user_id,
+        count(*) FILTER (WHERE lu.list_unit_status = 'finished')::int AS finished_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'watching')::int AS watching_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'delayed')::int AS delayed_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'dropped')::int AS dropped_anime_count,
+        coalesce(sum(lu.watched_episodes), 0)::int AS watched_episodes_count,
+        coalesce(sum(lu.watched_episodes * a.avg_episode_duration), 0)::int AS watched_minutes_estimate,
+        count(lu.grade)::int AS rated_anime_count,
+        round(avg(lu.grade)::numeric, 2)::float8 AS avg_grade
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    LEFT JOIN public.animes a ON a.anime_id = lu.anime_id
+    GROUP BY lu.user_id
+),
+comment_stats AS (
+    SELECT
+        c.author_id AS user_id,
+        count(*)::int AS comments_count,
+        count(DISTINCT c.anime_id)::int AS commented_animes_count
+    FROM target_user tu
+    INNER JOIN public.comments c ON c.author_id = tu.user_id
+    GROUP BY c.author_id
+),
+genre_stats AS (
+    SELECT
+        lu.user_id,
+        g.genre_type::text AS favorite_genre,
+        row_number() OVER (
+            PARTITION BY lu.user_id
+            ORDER BY count(*) DESC, g.genre_type ASC
+        ) AS rn
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    INNER JOIN public.genres g ON g.anime_id = lu.anime_id
+    WHERE lu.list_unit_status IN ('finished', 'watching')
+    GROUP BY lu.user_id, g.genre_type
+)
+SELECT
+    tu."user_id",
+    tu."nickname",
+    tu."full_name",
+    tu."bio",
+    tu."avatar_id",
+    tu."max_streak",
+    tu."timezone",
+    tu."streak_start_date",
+    tu."last_watch_date",
+    tu."profile_frame_url",
+    tu."profile_background_url",
+    tu."user_role",
+    tu."user_status",
+    tu."created_at",
+    tu."updated_at",
+    coalesce(ls.finished_anime_count, 0)::int AS finished_anime_count,
+    coalesce(ls.watching_anime_count, 0)::int AS watching_anime_count,
+    coalesce(ls.delayed_anime_count, 0)::int AS delayed_anime_count,
+    coalesce(ls.dropped_anime_count, 0)::int AS dropped_anime_count,
+    coalesce(ls.watched_episodes_count, 0)::int AS watched_episodes_count,
+    coalesce(ls.watched_minutes_estimate, 0)::int AS watched_minutes_estimate,
+    coalesce(ls.rated_anime_count, 0)::int AS rated_anime_count,
+    ls.avg_grade,
+    coalesce(cs.comments_count, 0)::int AS comments_count,
+    coalesce(cs.commented_animes_count, 0)::int AS commented_animes_count,
+    gs.favorite_genre
+FROM target_user tu
+LEFT JOIN list_stats ls ON ls.user_id = tu.user_id
+LEFT JOIN comment_stats cs ON cs.user_id = tu.user_id
+LEFT JOIN genre_stats gs ON gs.user_id = tu.user_id AND gs.rn = 1;
