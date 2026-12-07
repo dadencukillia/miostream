@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyInstance, FastifyPluginOptions } from "
 import * as schemas from "./user.schema";
 import * as controllers from "./user.controller";
 import { UserErrors, AvatarErrors } from "./user.errors";
+import { PersonalizationErrors } from "@/cdn/personalization/personalization.errors";
 import { grantAuthMiddleware } from "@/api/auth/auth.middleware";
 import { AuthErrors } from "@/api/auth/auth.errors";
 
@@ -9,7 +10,7 @@ const requireAdmin = grantAuthMiddleware({ userHasRole: ["admin"] });
 const requireAuth = grantAuthMiddleware();
 
 const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts: FastifyPluginOptions) => {
-    UserErrors.setupErrorHandler(fastify, [UserErrors, AvatarErrors, AuthErrors], true, true);
+    UserErrors.setupErrorHandler(fastify, [UserErrors, AvatarErrors, AuthErrors, PersonalizationErrors], true, true);
 
     // Public routes
     fastify.post("/", { schema: schemas.CreateUserSchema }, controllers.createUser);

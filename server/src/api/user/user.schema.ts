@@ -60,14 +60,12 @@ export const UserResponse = Type.Object({
         examples: ["Europe/Kyiv"]
     }),
     profileFrameUrl: Nullable(Type.String({
-        format: "uri",
-        description: "Custom profile frame decorative asset URL (null if not set)",
-        examples: ["https://cdn.example.com/frames/gold.webp"]
+        description: "URL to custom profile frame decorative asset (null if not set)",
+        examples: ["/cdn/personalization/frame/beach-wars"]
     })),
     profileBackgroundUrl: Nullable(Type.String({
-        format: "uri",
-        description: "Custom profile banner/background asset URL (null if not set)",
-        examples: ["https://cdn.example.com/banners/cyberpunk.webp"]
+        description: "URL to custom profile banner/background asset (null if not set)",
+        examples: ["/cdn/personalization/background/beach-wars"]
     })),
     userRole: StringEnumResponseType(USER_ROLE, "Assigned user authorization role"),
     userStatus: StringEnumResponseType(USER_STATUS, "Current account standing status"),
@@ -264,22 +262,20 @@ export const UpdateUserProfileRequestPayload = Type.Partial(Type.Object({
     description: "Payload for partially updating user profile fields. Omitted fields remain unchanged"
 });
 
+const PersonalizationSlug = Type.String({
+    minLength: 1,
+    maxLength: 255,
+    pattern: "^[-a-z]+$",
+    description: "Slug of the personalization asset stored in CDN",
+    examples: ["beach-wars"]
+});
+
 export const UpdateUserCustomizationRequestPayload = Type.Object({
-    profileFrameUrl: Type.Optional(Nullable(Type.String({
-        format: "uri",
-        maxLength: 2048,
-        description: "HTTP/HTTPS URL pointing to an avatar frame asset. Pass null to remove, omit to leave unchanged",
-        examples: ["https://cdn.example.com/frames/gold.webp"]
-    }))),
-    profileBackgroundUrl: Type.Optional(Nullable(Type.String({
-        format: "uri",
-        maxLength: 2048,
-        description: "HTTP/HTTPS URL pointing to a profile banner asset. Pass null to remove, omit to leave unchanged",
-        examples: ["https://cdn.example.com/banners/cyberpunk.webp"]
-    }))),
+    profileFrameSlug: Type.Optional(Nullable(PersonalizationSlug)),
+    profileBackgroundSlug: Type.Optional(Nullable(PersonalizationSlug)),
 }, {
     additionalProperties: false,
-    description: "Payload for profile cosmetic customization. At least one property must be specified"
+    description: "Payload for profile cosmetic customization. Pass null to remove, omit to leave unchanged. At least one property must be specified"
 });
 
 export const UpdateUserStatusRequestPayload = Type.Object({

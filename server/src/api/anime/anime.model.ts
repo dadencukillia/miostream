@@ -18,10 +18,8 @@ import { redisCacheScoreByMalID } from "./score.repo";
 const includes = (values: readonly string[], value: string) =>
 	values.includes(value);
 
-export const toCoverUrl = (animeId: string): string => {
-	return `/cdn/anime/${animeId}.webp`;
-
-};
+export const toCoverUrl = (coverId: string | null): string =>
+	coverId === null ? "" : `/cdn/anime/${coverId}.webp`;
 
 const toAgeRestriction = (value: string | null): AgeRestrictionType | null =>
 	value !== null && includes(MPAA_RATINGS, value)

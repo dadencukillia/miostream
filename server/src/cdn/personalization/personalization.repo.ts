@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, NotFound, NoSuchKey, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 import { CDNStorageParams, personalizationOptions } from "./personalization.shared";
 import sharp from "sharp";
@@ -37,13 +37,13 @@ export const generateManifestName = (
 
 export const lockRedis = async (redis: RedisClientPoolType, type: string, slug: string): Promise<string> => {
   const lockId = randomUUID();
-  let result: string|null;
+  let result: string | null;
   try {
     result = await redis.set(redisLockKey(type, slug), lockId, {
       EX: FALLBACK_LOCK_TIME_SECONDS,
       NX: true,
     });
-  } catch(e) {
+  } catch (e) {
     throw PersonalizationErrors.error("unreachable-redis-storage").withDetails(e);
   }
 
@@ -68,7 +68,7 @@ export const unlockRedis = async (redis: RedisClientPoolType, type: string, slug
         arguments: [lockId],
       });
       return;
-    } catch(e) {
+    } catch (e) {
       if (i === 1) throw PersonalizationErrors.error("unreachable-redis-storage").withDetails(e);
     }
   }
@@ -78,11 +78,12 @@ export const unlockRedis = async (redis: RedisClientPoolType, type: string, slug
 // while a request is in flight. Both PUT and DELETE must take it.
 export async function withImageSetLock<T>(
   db: Pool, redis: RedisClientPoolType, type: string, slug: string,
-  action: (renew: () => Promise<void>) => Promise<T>
+  action: (renew: () => Promise<void>, client: PoolClient) => Promise<T>
 ): Promise<T> {
   const key = redisLockKey(type, slug);
   const client = await db.connect();
   let discard = true;
+  let commit = false;
   try {
     await client.query("BEGIN");
     try {
@@ -102,12 +103,14 @@ export async function withImageSetLock<T>(
         if (renewed !== 1) throw PersonalizationErrors.error("race-condition-conflict");
       };
       try {
-        return await action(renew);
+        const result = await action(renew, client);
+        commit = true;
+        return result;
       } finally {
         await unlockRedis(redis, type, slug, owner);
       }
     } finally {
-      await client.query("ROLLBACK");
+      await client.query(commit ? "COMMIT" : "ROLLBACK");
       discard = false;
     }
   } finally {
@@ -157,7 +160,7 @@ export async function removeManifest(
       Bucket: BUCKET_NAME,
       Key: generateManifestName(type, slug)
     }));
-  } catch(e) {
+  } catch (e) {
     if (e instanceof NoSuchKey) return null;
     throw e;
   }
@@ -167,7 +170,7 @@ export async function getManifest(
   s3: S3Client,
   type: keyof typeof personalizationOptions,
   slug: string
-): Promise<ManifestEntry[]|null> {
+): Promise<ManifestEntry[] | null> {
   try {
     const response = await s3.send(new GetObjectCommand({
       Bucket: BUCKET_NAME,
@@ -180,7 +183,7 @@ export async function getManifest(
     const json = JSON.parse(bodyString);
 
     return json;
-  } catch(e) {
+  } catch (e) {
     if (e instanceof NoSuchKey) return null;
     throw e;
   }
@@ -210,7 +213,7 @@ export async function getImage(
   slug: string,
   format: CDNStorageParams["formats"][number],
   size: CDNStorageParams["sizes"][number],
-): Promise<ImageS3Response|null> {
+): Promise<ImageS3Response | null> {
   try {
     const object = await s3.send(new GetObjectCommand({
       Bucket: BUCKET_NAME,
@@ -225,7 +228,7 @@ export async function getImage(
       mimetype: object.ContentType ?? "image/webp",
       body: await object.Body.transformToByteArray()
     };
-  } catch(e) {
+  } catch (e) {
     if (e instanceof NoSuchKey) {
       return null;
     }
@@ -241,7 +244,7 @@ export async function getImageCheckETag(
   slug: string,
   format: CDNStorageParams["formats"][number],
   size: CDNStorageParams["sizes"][number],
-): Promise<ImageS3Response|true|null> {
+): Promise<ImageS3Response | true | null> {
   let object;
   try {
     object = await s3.send(new HeadObjectCommand({
@@ -273,7 +276,7 @@ export async function removeImage(
       Key: generateImageName(type, slug, format, size),
     }));
     return null;
-  } catch(e) {
+  } catch (e) {
     if (e instanceof NoSuchKey) return null;
     throw e;
   }
@@ -291,7 +294,7 @@ export async function removeImagesVariants(
         Key: generateImageName(type, slug, variant[1], variant[0]),
       }));
       return null;
-    } catch(e) {
+    } catch (e) {
       if (e instanceof NoSuchKey) return null; // skip not found errors, possible already removed
       if (e instanceof Error) return e; // don't interrupt other requests
       throw e;
@@ -322,7 +325,7 @@ export async function generateImageSetManifest(
   opts.sizes.forEach((size: CDNStorageParams["sizes"][number]) => {
     const realSize = size === "original" ? metadata.width
       : size === "half" ? Math.floor(metadata.width / 2)
-      : size;
+        : size;
 
     if (realSize > metadata.width) return;
 
@@ -364,7 +367,7 @@ export const checkItemExistence = async (
       Bucket: BUCKET_NAME,
       Key: generateManifestName(type as keyof typeof personalizationOptions, slug)
     }));
-  } catch(e) {
+  } catch (e) {
     if (e instanceof NotFound || e instanceof NoSuchKey) return false;
     throw e;
   }

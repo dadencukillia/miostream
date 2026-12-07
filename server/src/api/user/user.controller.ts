@@ -9,6 +9,11 @@ import { isValidTimezone } from "@utils/timezones";
 import { isUuid, normalizeUuid } from "@utils/uuid";
 import { isReservedNickname } from "@utils/nickname";
 import { transformOk } from "@utils/transformers";
+import {
+    checkPersonalizationItemExistence,
+    lockRedisPersonalization,
+    unlockRedisPersonalization,
+} from "@/cdn/personalization/personalization.shared";
 
 export const createUser = async (
     request: FastifyRequest<{ Body: dto.CreateUserRequestPayloadType }>,
@@ -152,19 +157,79 @@ export const updateUserCustomization = async (
     request: FastifyRequest<{ Body: dto.UpdateUserCustomizationRequestPayloadType }>,
     reply: FastifyReply<{ Body: dto.UpdateUserCustomizationRequestPayloadType; Reply: dto.UpdateUserCustomizationReturnType }>
 ) => {
-    const { profileFrameUrl, profileBackgroundUrl } = request.body;
+    const { profileFrameSlug, profileBackgroundSlug } = request.body;
 
-    if (profileFrameUrl === undefined && profileBackgroundUrl === undefined) throw UserErrors.error("user-invalid");
-    if (profileFrameUrl && !isSafeHttpUrl(profileFrameUrl)) throw UserErrors.error("user-invalid");
-    if (profileBackgroundUrl && !isSafeHttpUrl(profileBackgroundUrl)) throw UserErrors.error("user-invalid");
+    if (profileFrameSlug === undefined && profileBackgroundSlug === undefined) {
+        throw UserErrors.error("user-invalid");
+    }
 
-    const user = await services.updateUserCustomization(
-        request.server.pg,
-        request.auth!.userId,
-        request.body,
-        request.server.redis
-    );
-    return reply.status(200).send(transformOk(user));
+    const assets: Array<{
+        type: "background" | "frame";
+        slug: string;
+        notFoundMessage: string;
+    }> = [];
+
+    if (profileBackgroundSlug != null) {
+        assets.push({
+            type: "background",
+            slug: profileBackgroundSlug,
+            notFoundMessage: "profile background not found",
+        });
+    }
+
+    if (profileFrameSlug != null) {
+        assets.push({
+            type: "frame",
+            slug: profileFrameSlug,
+            notFoundMessage: "profile frame not found",
+        });
+    }
+
+    const acquiredLocks: Array<{ type: "background" | "frame"; slug: string; lockId: string }> = [];
+
+    try {
+        for (const asset of assets) {
+            const lockId = await lockRedisPersonalization(
+                request.server.redis,
+                asset.type,
+                asset.slug
+            );
+            acquiredLocks.push({ type: asset.type, slug: asset.slug, lockId });
+        }
+
+        for (const asset of assets) {
+            const exists = await checkPersonalizationItemExistence(
+                request.server.s3,
+                asset.type,
+                asset.slug,
+                UserErrors.error("user-storage-error")
+            );
+            if (!exists) {
+                throw UserErrors.error("user-customization-not-found")
+                    .withMessage(asset.notFoundMessage);
+            }
+        }
+
+        const user = await services.updateUserCustomization(
+            request.server.pg,
+            request.auth!.userId,
+            request.body
+        );
+        return reply.status(200).send(transformOk(user));
+    } finally {
+        for (const lock of acquiredLocks.reverse()) {
+            try {
+                await unlockRedisPersonalization(
+                    request.server.redis,
+                    lock.type,
+                    lock.slug,
+                    lock.lockId
+                );
+            } catch (e) {
+                request.log.error(e);
+            }
+        }
+    }
 };
 
 export const updateUserStatus = async (

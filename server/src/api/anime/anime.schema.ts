@@ -131,7 +131,7 @@ const genresSchema = Type.Array(StringEnum(GENRES), {
 	description: "Anime genres (in the `genres` table)",
 });
 
-export const AnimeResponse = Type.Object(
+export const AnimeItemResponse = Type.Object(
 	{
 		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
@@ -188,10 +188,16 @@ export const AnimeResponse = Type.Object(
 	},
 );
 
-const AnimeEntry = Type.Omit(AnimeResponse, ["ok"], {
-	additionalProperties: false,
-	description: "Anime catalog entry",
-});
+export const AnimeResponse = Type.Object(
+	{
+		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
+		...AnimeItemResponse.properties,
+	},
+	{
+		additionalProperties: false,
+		description: "Successful anime response",
+	},
+);
 
 export const AnimeSearchResponseItem = Type.Object({
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
@@ -372,8 +378,8 @@ export const PaginationResponse = Type.Object(
 
 export const AnimeListResponse = Type.Object(
 	{
-		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
-		items: Type.Array(AnimeEntry, { description: "List of anime entries" }),
+	ok: Type.Literal(true, { description: "Indicates a successful operation" }),
+		items: Type.Array(AnimeItemResponse, { description: "List of anime entries" }),
 		pagination: PaginationResponse,
 	},
 	{

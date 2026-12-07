@@ -6,10 +6,14 @@ export const UserErrors = new ErrorsSet('user', {
     "user-db-data-not-found": [404, "referenced data does not exist"],
     "user-db-error": [500, "database operation failed"],
 
+    // Storage
+    "user-storage-error": [500, "couldn't reach the file storage"],
+
     // Request
     "user-invalid": [400, "invalid payload"],
     "user-not-found": [404, "referenced user does not exist"],
     "user-link-not-found": [404, "referenced user link does not exist"],
+    "user-customization-not-found": [404, "referenced customization asset does not exist"],
 
     // Conflict
     "user-already-exists": [409, "user with this payload already exists"],

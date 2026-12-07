@@ -8,7 +8,7 @@ import type {
 	CreateAnimeRequestPayloadType,
 	GenreType,
 	UpdateAnimeRequestPayloadType,
-  AnimeSearchResponseItemType,
+    AnimeSearchResponseItemType,
 } from "./anime.dto";
 import { AnimeErrors } from "./anime.errors";
 import { toAnimeModel, toAnimeSearchModel, toCoverUrl } from "./anime.model";
