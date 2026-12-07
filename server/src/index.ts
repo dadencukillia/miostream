@@ -128,6 +128,8 @@ outboxCommand
   .summary("display groups stucked because of failed task")
   .option("-l, --limit <number>", "limit displayed entries count", "20")
   .action(async (opts) => {
+    if (opts.limit < 1) throw new Error("limit must be larger than 0");
+
     const client = new Client({ connectionString: config.DB_URL });
     await client.connect();
     try {

@@ -96,10 +96,9 @@ export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => asyn
         }
       }
 
+      await con.query("COMMIT;");
       if (success + failed > 0)
         log.info(`${success + failed} processed: ${success} succeeded, ${failed} failed`);
-
-      await con.query("COMMIT;");
     } catch(e) {
       await con.query("ROLLBACK;").catch(_ => {});
       throw e;
