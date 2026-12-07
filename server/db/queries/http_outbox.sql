@@ -60,3 +60,24 @@ RETURNING *;
 -- name: ClearFailedHTTPOutbox :exec
 DELETE FROM outbox.http_outbox
 WHERE attempts > @min_attempts::integer;
+
+-- name: CheckOutboxHealth :one
+SELECT
+  count(*) AS queued_tasks,
+  count(*) FILTER (WHERE attempts > 0) AS restarted_tasks,
+  round(avg(attempts), 2) AS average_attempts
+FROM outbox.http_outbox;
+
+-- name: GetOutboxStuckedGroups :many
+SELECT
+  outbox_group,
+  rank() OVER (ORDER BY sum(attempts) DESC) AS stuck_rank,
+  sum(attempts) AS retries,
+  count(*) AS tasks,
+  round(sum(attempts) * 100.0 / sum(sum(attempts)) OVER (), 1) AS shared_part
+FROM outbox.http_outbox
+WHERE outbox_group IS NOT NULL
+GROUP BY outbox_group
+HAVING sum(attempts) > 0
+ORDER BY stuck_rank
+LIMIT sqlc.arg('limit')::int;
