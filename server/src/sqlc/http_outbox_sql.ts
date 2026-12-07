@@ -238,13 +238,15 @@ export const checkOutboxHealthQuery = `-- name: CheckOutboxHealth :one
 SELECT
   count(*) AS queued_tasks,
   count(*) FILTER (WHERE attempts > 0) AS restarted_tasks,
-  round(avg(attempts), 2) AS average_attempts
+  coalesce(round(avg(attempts), 2), 0) AS average_attempts,
+  coalesce(max(attempts), 0) AS max_attempts
 FROM outbox.http_outbox`;
 
 export interface CheckOutboxHealthRow {
     queuedTasks: string;
     restartedTasks: string;
-    averageAttempts: string;
+    averageAttempts: string | null;
+    maxAttempts: string | null;
 }
 
 export async function checkOutboxHealth(client: Client): Promise<CheckOutboxHealthRow | null> {
@@ -260,7 +262,8 @@ export async function checkOutboxHealth(client: Client): Promise<CheckOutboxHeal
     return {
         queuedTasks: row[0],
         restartedTasks: row[1],
-        averageAttempts: row[2]
+        averageAttempts: row[2],
+        maxAttempts: row[3]
     };
 }
 

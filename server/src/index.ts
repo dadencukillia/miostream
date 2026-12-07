@@ -7,6 +7,7 @@ import { formatDate } from "@utils/time";
 import { cliAddAnimes, cliSyncAnimeMeilisearch } from "@utils/meilisearch";
 import { runHttpOutboxCron } from "@utils/httpOutbox";
 import { AnimeIndexEntry, meiliAnimeIndex } from "./api/anime/meili.repo";
+import { addHTTPOutbox, checkOutboxHealth, getOutboxStuckedGroups } from "@sqlc/http_outbox_sql";
 
 const program = new Command();
 
@@ -71,26 +72,26 @@ program
     await webserver.run();
   });
 
-// Meilisearch
+// Outbox
 
-const meiliCommand = program
-  .command("meili")
-  .summary("meilisearch operations");
+const outboxCommand = program
+  .command("outbox")
+  .summary("outbox service commands");
 
-meiliCommand
-  .command("sync")
-  .summary("pull postgresql anime entries into meilisearch")
-  .action(async (_opts) => {
-    await cliSyncAnimeMeilisearch();
-  });
-
-meiliCommand
-  .command("cronjob")
-  .summary("run outbox cronjob to sync meilisearch with postgresql")
+outboxCommand
+  .command("worker")
+  .summary("run outbox syncronization worker")
   .option("-i, --interval <number>", "cronjob recheck interval in milliseconds", "5000")
+  .option("--no-logger", "disables event logging")
   .action(async (opts) => {
+    const logger = opts.logger ? console : {
+      warn(_: string) {},
+      info(_: string) {},
+      error(_: string) {},
+    };
+
     const pool = new Pool({ connectionString: config.DB_URL });
-    runHttpOutboxCron(pool, console, opts.interval);
+    runHttpOutboxCron(pool, logger, opts.interval);
 
     let closing = false;
     const close = () => {
@@ -102,6 +103,89 @@ meiliCommand
 
     process.on('SIGINT', close);
     process.on('SIGTERM', close);
+  });
+
+outboxCommand
+  .command("failed-stats")
+  .summary("display failed tasks statistics")
+  .action(async () => {
+    const client = new Client({ connectionString: config.DB_URL });
+    await client.connect();
+    try {
+      const outboxHealthResult = await checkOutboxHealth(client);
+      if (outboxHealthResult === null) {
+        return console.log("Everything is OK");
+      }
+
+      console.table([outboxHealthResult]);
+    } finally {
+      await client.end();
+    }
+  });
+
+outboxCommand
+  .command("stucked-stats")
+  .summary("display groups stucked because of failed task")
+  .option("-l, --limit <number>", "limit displayed entries count", "20")
+  .action(async (opts) => {
+    const client = new Client({ connectionString: config.DB_URL });
+    await client.connect();
+    try {
+      const outboxGroupsResult = await getOutboxStuckedGroups(client, { limit: opts.limit });
+      if (outboxGroupsResult.length === 0) {
+        return console.log("Everything is OK");
+      }
+      console.table(outboxGroupsResult);
+    } finally {
+      await client.end();
+    }
+  });
+
+outboxCommand
+  .command("add <url>")
+  .summary("enqueue a new task with specified options")
+  .option("-X, --method <GET|POST|PUT|PATCH|DELETE>", "task request method", "GET")
+  .option("-b, --body <string>", "task request payload")
+  .option("-d, --data <path>", "file content to be loaded as a task request payload")
+  .option("-c, --contentType <string>", "task request content-type header value")
+  .option("-g, --group <string>", "task execution group")
+  .action(async (url, opts) => {
+    const urlInstance = new URL(url);
+    const body = opts.data ?
+      Buffer.from(await Bun.file(opts.data).bytes()) :
+      opts.body ? Buffer.from((opts.body as string).toString())
+      : null;
+
+    const client = new Client({ connectionString: config.DB_URL });
+    await client.connect();
+    try {
+      const outboxResult = await addHTTPOutbox(client, {
+        body,
+        method: opts.method,
+        contentType: opts.contentType,
+        outboxGroup: opts.group,
+        url: urlInstance.toString()
+      });
+      if (outboxResult === null) {
+        return console.error("failed!");
+      }
+      console.log(outboxResult);
+    } finally {
+      await client.end();
+    }
+  });
+
+// Meilisearch
+
+const meiliCommand = program
+  .command("meili")
+  .summary("meilisearch operations");
+
+meiliCommand
+  .command("sync")
+  .summary("pull postgresql anime entries into meilisearch")
+  .action(async (_opts) => {
+    await cliSyncAnimeMeilisearch();
   });
 
 meiliCommand

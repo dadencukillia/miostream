@@ -58,6 +58,7 @@ export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => asyn
       }
 
       const outboxTasksList = await getHTTPOutboxList(con);
+      if (outboxTasksList.length > 0) log.info(`got ${outboxTasksList.length} tasks`);
 
       const tasksExecutionResults = await Promise.all(
         outboxTasksList.map(e => dispatchHttpOutboxUnit(e)
@@ -68,6 +69,8 @@ export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => asyn
         )
       );
 
+      let success = 0;
+      let failed = 0;
       for (let taskResultIndex = 0; taskResultIndex < outboxTasksList.length; taskResultIndex++) {
         const outboxTask = outboxTasksList[taskResultIndex];
         const outboxTaskResult = tasksExecutionResults[taskResultIndex];
@@ -76,19 +79,25 @@ export const workerTick = <LOGGER extends Logger>(pg: Pool, log: LOGGER) => asyn
         try {
           if (outboxTaskResult) {
             await deleteHTTPOutbox(con, { outboxId: outboxTask.outboxId });
+            success++;
           } else if (outboxTask.attempts > 100) {
             await deleteHTTPOutbox(con, { outboxId: outboxTask.outboxId });
             log.warn(`removed outbox ${ outboxTask.outboxId } due to tries exceed`);
+            failed++;
           } else {
             await failedHTTPOutbox(con, {
               outboxId: outboxTask.outboxId,
               nextTryMs: Math.floor(Math.min(MAX_TASK_RETRY_TIME_MS, Math.pow(2, outboxTask.attempts) * 1_000))
             });
+            failed++;
           }
         } catch(e) {
           log.error(String(e));
         }
       }
+
+      if (success + failed > 0)
+        log.info(`${success + failed} processed: ${success} succeeded, ${failed} failed`);
 
       await con.query("COMMIT;");
     } catch(e) {

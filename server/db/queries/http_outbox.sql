@@ -65,7 +65,8 @@ WHERE attempts > @min_attempts::integer;
 SELECT
   count(*) AS queued_tasks,
   count(*) FILTER (WHERE attempts > 0) AS restarted_tasks,
-  round(avg(attempts), 2) AS average_attempts
+  coalesce(round(avg(attempts), 2), 0) AS average_attempts,
+  coalesce(max(attempts), 0) AS max_attempts
 FROM outbox.http_outbox;
 
 -- name: GetOutboxStuckedGroups :many
