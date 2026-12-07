@@ -14,13 +14,14 @@ import {
     userTransformPublic,
     userTransformStreak
 } from "../user.model";
+import { userStatsByIdCacheKey } from "./userStats.service";
 
 const DB_INVALID_INPUT_CODES: readonly string[] = ["23514", "22P02", "22003", "22001"];
 const DB_INVALID_ENUM_CODES: readonly string[] = ["23514", "22P02"];
 const NICKNAME_GENERATION_RETRIES = 3;
 const USER_CACHE_TTL_SECONDS = 300;
 
-const userByIdCacheKey = (userId: string): string =>
+export const userByIdCacheKey = (userId: string): string =>
     `cache:user:id:${userId.trim().toLowerCase()}`;
 
 const userByNicknameCacheKey = (nickname: string): string =>
@@ -267,7 +268,11 @@ export const deleteUserById = async (
 
     if (!deleted) throw UserErrors.error("user-not-found");
 
-    const keysToInvalidate = [userByIdCacheKey(userId), userLinksCacheKey(userId)];
+    const keysToInvalidate = [
+        userByIdCacheKey(userId),
+        userLinksCacheKey(userId),
+        userStatsByIdCacheKey(userId),
+    ];
     if (cachedUser?.nickname) {
         keysToInvalidate.push(userByNicknameCacheKey(cachedUser.nickname));
     }
