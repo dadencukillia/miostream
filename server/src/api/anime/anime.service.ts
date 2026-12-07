@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import type { RedisClientPoolType } from "redis";
 import type {
 	AnimeType,
 	AnimeListFilterType,
@@ -31,6 +32,21 @@ import {
     GetAnimesByIdsRow,
 } from "@sqlc/animes_sql";
 import { addOutboxMeilisearchPutTask, animeSearchQuery } from "./meili.repo";
+import {
+	ANIME_CACHE_JITTER_RATIO,
+	ANIME_CACHE_VERSION_KEY,
+	ANIME_DETAIL_TTL_SECONDS,
+	ANIME_LIST_TTL_SECONDS,
+	ANIME_NEGATIVE_TTL_SECONDS,
+	animeCacheKeys,
+	bumpAnimeCacheVersion,
+} from "./anime.cache";
+import {
+	cacheGetJson,
+	cacheGetJsonEntry,
+	cacheGetVersion,
+	cacheSetJson,
+} from "@utils/cache";
 
 function handleDbError(error: unknown): never {
 	const dbError = error as {
@@ -109,6 +125,7 @@ const NULLABLE_ANIME_FIELDS = {
 export async function listAnimes(
 	db: Pool,
 	query: ListAnimesRequestQueriesType,
+	redis?: RedisClientPoolType,
 ): Promise<AnimeListType> {
 	const page = query.page ?? 1;
 	const limit = query.limit ?? 20;
@@ -123,11 +140,18 @@ export async function listAnimes(
 		offset: (page - 1) * limit,
 	};
 
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+  let cacheKey = version ? animeCacheKeys.list(version, filter) : null;
+  if (cacheKey != null) {
+    const cached = await cacheGetJson<AnimeListType>(redis, cacheKey);
+    if (cached !== null) return cached;
+  }
+
 	const { items, total } = await repoListAnimes(db, filter)
 		.catch(handleDbError);
 
-	return {
-		items: items.map((item) => toAnimeModel(item)),
+	const result: AnimeListType = {
+		items: await Promise.all(items.map((item) => toAnimeModel(item, redis))),
 		pagination: {
 			page,
 			limit,
@@ -135,25 +159,97 @@ export async function listAnimes(
 			total_pages: total === 0 ? 0 : Math.ceil(total / limit),
 		},
 	};
+
+	if (cacheKey !== null) await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_LIST_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
+	return result;
 }
 
-export async function getAnime(db: Pool, animeId: string): Promise<AnimeType> {
+export async function getAnime(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<AnimeType> {
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = version ? animeCacheKeys.detailById(version, animeId) : null;
+  if (cacheKey !== null) {
+    const cached = await cacheGetJsonEntry<AnimeType | null>(redis, cacheKey);
+    if (cached.hit) {
+      if (cached.value === null) throw AnimeErrors.error("anime-not-found");
+      return cached.value;
+    }
+  }
+
 	const anime = await repoGetAnimeById(db, animeId).catch(handleDbError);
-	if (!anime) throw AnimeErrors.error("anime-not-found");
+	if (!anime) {
+		if (cacheKey !== null) await cacheSetJson(
+			redis,
+			cacheKey,
+			null,
+			ANIME_NEGATIVE_TTL_SECONDS,
+			ANIME_CACHE_JITTER_RATIO,
+		);
+		throw AnimeErrors.error("anime-not-found");
+	}
 
-	return toAnimeModel(anime);
+	const result = await toAnimeModel(anime, redis);
+	if (cacheKey !== null) await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_DETAIL_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
+	return result;
 }
 
-export async function getAnimeBySlug(db: Pool, slug: string): Promise<AnimeType> {
-	const anime = await repoGetAnimeBySlug(db, slug).catch(handleDbError);
-	if (!anime) throw AnimeErrors.error("anime-not-found");
+export async function getAnimeBySlug(
+	db: Pool,
+	slug: string,
+	redis?: RedisClientPoolType,
+): Promise<AnimeType> {
+	const version = await cacheGetVersion(redis, ANIME_CACHE_VERSION_KEY);
+	const cacheKey = version ? animeCacheKeys.detailBySlug(version, slug) : null;
+  if (cacheKey !== null) {
+    const cached = await cacheGetJsonEntry<AnimeType | null>(redis, cacheKey);
+    if (cached.hit) {
+      if (cached.value === null) throw AnimeErrors.error("anime-not-found");
+      return cached.value;
+    }
+  }
 
-	return toAnimeModel(anime);
+	const anime = await repoGetAnimeBySlug(db, slug).catch(handleDbError);
+	if (!anime) {
+		if (cacheKey !== null) await cacheSetJson(
+			redis,
+			cacheKey,
+			null,
+			ANIME_NEGATIVE_TTL_SECONDS,
+			ANIME_CACHE_JITTER_RATIO,
+		);
+		throw AnimeErrors.error("anime-not-found");
+	}
+
+	const result = await toAnimeModel(anime, redis);
+	if (cacheKey !== null) await cacheSetJson(
+		redis,
+		cacheKey,
+		result,
+		ANIME_DETAIL_TTL_SECONDS,
+		ANIME_CACHE_JITTER_RATIO,
+	);
+	return result;
 }
 
 export async function createAnime(
 	db: Pool,
 	data: CreateAnimeRequestPayloadType,
+	redis?: RedisClientPoolType,
 ): Promise<AnimeType> {
 	const anime = await repoCreateAnime(db, {
 		slug: data.slug,
@@ -180,13 +276,15 @@ export async function createAnime(
 
 	if (!anime) throw AnimeErrors.error("anime-not-created");
 
-	return toAnimeModel(anime);
+	await bumpAnimeCacheVersion(redis);
+	return toAnimeModel(anime, redis);
 }
 
 export async function updateAnime(
 	db: Pool,
 	animeId: string,
 	data: UpdateAnimeRequestPayloadType,
+	redis?: RedisClientPoolType,
 ): Promise<AnimeType> {
 	const existing = await repoGetAnimeById(db, animeId)
 		.catch(handleDbError);
@@ -232,25 +330,44 @@ export async function updateAnime(
 		.catch(handleDbError);
 	if (!anime) throw AnimeErrors.error("anime-not-found");
 
-	return toAnimeModel(anime);
+	await bumpAnimeCacheVersion(redis);
+	return toAnimeModel(anime, redis);
 }
 
-export async function setAnimeCover(db: Pool, animeId: string): Promise<void> {
+export async function setAnimeCover(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<void> {
 	const updated = await repoUpdateAnime(db, animeId, { coverId: animeId })
 		.catch(handleDbError);
 	if (!updated) throw AnimeErrors.error("anime-not-found");
+
+	await bumpAnimeCacheVersion(redis);
 }
 
-export async function deleteAnimeCover(db: Pool, animeId: string): Promise<void> {
+export async function deleteAnimeCover(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<void> {
 	const updated = await repoUpdateAnime(db, animeId, { coverId: null })
 		.catch(handleDbError);
 	if (!updated) throw AnimeErrors.error("anime-not-found");
+
+	await bumpAnimeCacheVersion(redis);
 }
 
-export async function deleteAnime(db: Pool, animeId: string): Promise<void> {
+export async function deleteAnime(
+	db: Pool,
+	animeId: string,
+	redis?: RedisClientPoolType,
+): Promise<void> {
 	const updated = await updateAnimeAvailableById(db, { animeId, available: false })
 		.catch(handleDbError);
 	if (!updated) throw AnimeErrors.error("anime-not-found");
+
+	await bumpAnimeCacheVersion(redis);
 }
 
 export async function getAnimesCountByStatus(db: Pool) {

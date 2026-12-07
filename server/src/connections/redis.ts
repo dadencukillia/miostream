@@ -33,6 +33,10 @@ export const RedisConnection: Connection<RedisClientPoolType> = {
 
     const client = createClientPool({
       url: `redis://${config.REDIS_HOST}`,
+      commandOptions: {
+        // Keep cache operations from hanging when Redis is reachable but unresponsive.
+        timeout: 250,
+      },
       socket: {
         reconnectStrategy(retries) {
           if (hasConnectedOnce) {
