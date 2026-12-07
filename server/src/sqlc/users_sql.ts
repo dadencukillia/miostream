@@ -1304,8 +1304,8 @@ WITH target_user AS (
         "timezone",
         "streak_start_date",
         "last_watch_date",
-        "profile_frame_url",
-        "profile_background_url",
+        "profile_frame_slug",
+        "profile_background_slug",
         "user_role",
         "user_status",
         "created_at",
@@ -1363,8 +1363,8 @@ SELECT
     tu."timezone",
     tu."streak_start_date",
     tu."last_watch_date",
-    tu."profile_frame_url",
-    tu."profile_background_url",
+    tu."profile_frame_slug",
+    tu."profile_background_slug",
     tu."user_role",
     tu."user_status",
     tu."created_at",
@@ -1399,8 +1399,8 @@ export interface GetPublicUserProfileWithStatsByIdRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -1438,8 +1438,8 @@ export async function getPublicUserProfileWithStatsById(client: Client, args: Ge
         timezone: row[6],
         streakStartDate: row[7],
         lastWatchDate: row[8],
-        profileFrameUrl: row[9],
-        profileBackgroundUrl: row[10],
+        profileFrameSlug: row[9],
+        profileBackgroundSlug: row[10],
         userRole: row[11],
         userStatus: row[12],
         createdAt: row[13],
@@ -1470,8 +1470,8 @@ WITH target_user AS (
         "timezone",
         "streak_start_date",
         "last_watch_date",
-        "profile_frame_url",
-        "profile_background_url",
+        "profile_frame_slug",
+        "profile_background_slug",
         "user_role",
         "user_status",
         "created_at",
@@ -1529,8 +1529,8 @@ SELECT
     tu."timezone",
     tu."streak_start_date",
     tu."last_watch_date",
-    tu."profile_frame_url",
-    tu."profile_background_url",
+    tu."profile_frame_slug",
+    tu."profile_background_slug",
     tu."user_role",
     tu."user_status",
     tu."created_at",
@@ -1565,8 +1565,8 @@ export interface GetPublicUserProfileWithStatsByNicknameRow {
     timezone: string;
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
-    profileFrameUrl: string | null;
-    profileBackgroundUrl: string | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
     userRole: string;
     userStatus: string;
     createdAt: Date;
@@ -1604,8 +1604,8 @@ export async function getPublicUserProfileWithStatsByNickname(client: Client, ar
         timezone: row[6],
         streakStartDate: row[7],
         lastWatchDate: row[8],
-        profileFrameUrl: row[9],
-        profileBackgroundUrl: row[10],
+        profileFrameSlug: row[9],
+        profileBackgroundSlug: row[10],
         userRole: row[11],
         userStatus: row[12],
         createdAt: row[13],
@@ -1622,6 +1622,8 @@ export async function getPublicUserProfileWithStatsByNickname(client: Client, ar
         commentedAnimesCount: row[24],
         favoriteGenre: row[25]
     };
+}
+
 export const clearUsersProfileFrameBySlugQuery = `-- name: ClearUsersProfileFrameBySlug :exec
 UPDATE public.users
 SET
