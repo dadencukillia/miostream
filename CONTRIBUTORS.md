@@ -13,7 +13,7 @@ Thank you to everyone who has contributed to **[Miostream]**! Your time, code, f
     - Modules: CDN anime cover, API anime, API list, API schedule, OAuth2 implementation participant
 - **[Oleg Bondarenko]** ([@ApostolQleg](https://github.com/ApostolQleg))
     - Integrations: OpenAPI (swagger), Redis Caching
-    - Modules: CDN episode preview, API user, API comment, API episode, OAuth2 implementation participant
+    - Modules: CDN episode preview, API user, API comment, API episode, Basic Auth, OAuth2 implementation participant
 
 ## Code Contributors
 
