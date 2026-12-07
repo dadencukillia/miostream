@@ -234,3 +234,79 @@ export async function clearFailedHTTPOutbox(client: Client, args: ClearFailedHTT
     });
 }
 
+export const checkOutboxHealthQuery = `-- name: CheckOutboxHealth :one
+SELECT
+  count(*) AS queued_tasks,
+  count(*) FILTER (WHERE attempts > 0) AS restarted_tasks,
+  coalesce(round(avg(attempts), 2), 0) AS average_attempts,
+  coalesce(max(attempts), 0) AS max_attempts
+FROM outbox.http_outbox`;
+
+export interface CheckOutboxHealthRow {
+    queuedTasks: string;
+    restartedTasks: string;
+    averageAttempts: string | null;
+    maxAttempts: string | null;
+}
+
+export async function checkOutboxHealth(client: Client): Promise<CheckOutboxHealthRow | null> {
+    const result = await client.query({
+        text: checkOutboxHealthQuery,
+        values: [],
+        rowMode: "array"
+    });
+    if (result.rows.length !== 1) {
+        return null;
+    }
+    const row = result.rows[0];
+    return {
+        queuedTasks: row[0],
+        restartedTasks: row[1],
+        averageAttempts: row[2],
+        maxAttempts: row[3]
+    };
+}
+
+export const getOutboxStuckedGroupsQuery = `-- name: GetOutboxStuckedGroups :many
+SELECT
+  outbox_group,
+  rank() OVER (ORDER BY sum(attempts) DESC) AS stuck_rank,
+  sum(attempts) AS retries,
+  count(*) AS tasks,
+  round(sum(attempts) * 100.0 / sum(sum(attempts)) OVER (), 1) AS shared_part
+FROM outbox.http_outbox
+WHERE outbox_group IS NOT NULL
+GROUP BY outbox_group
+HAVING sum(attempts) > 0
+ORDER BY stuck_rank
+LIMIT $1::int`;
+
+export interface GetOutboxStuckedGroupsArgs {
+    limit: number;
+}
+
+export interface GetOutboxStuckedGroupsRow {
+    outboxGroup: string | null;
+    stuckRank: string;
+    retries: string;
+    tasks: string;
+    sharedPart: string;
+}
+
+export async function getOutboxStuckedGroups(client: Client, args: GetOutboxStuckedGroupsArgs): Promise<GetOutboxStuckedGroupsRow[]> {
+    const result = await client.query({
+        text: getOutboxStuckedGroupsQuery,
+        values: [args.limit],
+        rowMode: "array"
+    });
+    return result.rows.map(row => {
+        return {
+            outboxGroup: row[0],
+            stuckRank: row[1],
+            retries: row[2],
+            tasks: row[3],
+            sharedPart: row[4]
+        };
+    });
+}
+
