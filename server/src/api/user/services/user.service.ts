@@ -9,11 +9,7 @@ import { generateNickname } from "@utils/nickname";
 import { cacheDel, cacheGetJson, cacheSetJson } from "@utils/cache";
 import { MS_PER_DAY, parseCalendarDateToUtcMs } from "@utils/time";
 import { getTodayUtcMsInTimezone } from "@utils/timezones";
-import {
-    userTransformAvatarUrl,
-    userTransformPublic,
-    userTransformStreak
-} from "../user.model";
+import { toUserModel, userTransformPublic } from "../user.model";
 
 const DB_INVALID_INPUT_CODES: readonly string[] = ["23514", "22P02", "22003", "22001"];
 const DB_INVALID_ENUM_CODES: readonly string[] = ["23514", "22P02"];
@@ -95,7 +91,7 @@ export const createUser = async (
 
     if (!user) throw UserErrors.error("user-db-error");
 
-    const transformed = userTransformAvatarUrl(userTransformStreak(user));
+    const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
     return transformed;
 };
@@ -117,7 +113,7 @@ export const getOrCreateUserByGoogleId = async (
             });
 
             if (!user) throw UserErrors.error("user-db-error");
-            return userTransformAvatarUrl(userTransformStreak(user));
+            return toUserModel(user);
         } catch (e: any) {
             if (e?.code === "23505") {
                 const constraint = e?.constraint ?? "";
@@ -163,8 +159,7 @@ export const getUserById = async (
     }
 
     if (!user) throw UserErrors.error("user-not-found");
-
-    const transformed = userTransformAvatarUrl(userTransformStreak(user));
+    const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
     return transformed;
 };
@@ -202,8 +197,7 @@ export const getUserByNickname = async (
     }
 
     if (!user) throw UserErrors.error("user-not-found");
-
-    const transformed = userTransformAvatarUrl(userTransformStreak(user));
+    const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
     return transformed;
 };
@@ -268,7 +262,7 @@ export const getUserForLogin = async (
 
     const { passwordHash, ...userFields } = user;
     return {
-        user: userTransformAvatarUrl(userTransformStreak(userFields)),
+        user: toUserModel(userFields),
         passwordHash,
     };
 };
@@ -335,8 +329,7 @@ export const updateUserProfile = async (
     }
 
     if (!user) throw UserErrors.error("user-not-found");
-
-    const transformed = userTransformAvatarUrl(userTransformStreak(user));
+    const transformed = toUserModel(user);
     if (previousCached?.nickname && previousCached.nickname.toLowerCase() !== transformed.nickname.toLowerCase()) {
         await cacheDel(redis, userByNicknameCacheKey(previousCached.nickname));
     }
@@ -368,10 +361,10 @@ export const creditUserStreak = async (client: Pool, userId: string): Promise<dt
             : Math.round((todayUtcMs - lastWatchUtcMs) / MS_PER_DAY);
 
         if (daysSinceLastWatch !== null && daysSinceLastWatch < 0) {
-            return userTransformAvatarUrl(userTransformStreak(user));
+            return toUserModel(user);
         }
         if (daysSinceLastWatch === 0 && streakStartUtcMs !== null) {
-            return userTransformAvatarUrl(userTransformStreak(user));
+            return toUserModel(user);
         }
 
         const nextStartUtcMs = daysSinceLastWatch === 1
@@ -402,7 +395,7 @@ export const creditUserStreak = async (client: Pool, userId: string): Promise<dt
             throw UserErrors.error("user-db-error").withDetails(e);
         }
 
-        if (updated) return userTransformAvatarUrl(userTransformStreak(updated));
+        if (updated) return toUserModel(updated);
     }
 
     throw UserErrors.error("user-db-error").withMessage("streak update conflict");
@@ -415,16 +408,16 @@ export const updateUserCustomization = async (
     redis?: RedisClientPoolType
 ): Promise<dto.UserType> => {
     const nullFields: string[] = [];
-    if (data.profileFrameUrl === null) nullFields.push("profile_frame_url");
-    if (data.profileBackgroundUrl === null) nullFields.push("profile_background_url");
+    if (data.profileFrameSlug === null) nullFields.push("profile_frame_slug");
+    if (data.profileBackgroundSlug === null) nullFields.push("profile_background_slug");
 
     let user;
     try {
         user = await usersSqlc.updateUserCustomization(client, {
             userId,
             nullFields,
-            profileFrameUrl: data.profileFrameUrl ?? null,
-            profileBackgroundUrl: data.profileBackgroundUrl ?? null
+            profileFrameSlug: data.profileFrameSlug ?? null,
+            profileBackgroundSlug: data.profileBackgroundSlug ?? null
         });
     } catch (e: any) {
         if (DB_INVALID_INPUT_CODES.includes(e?.code)) {
@@ -434,8 +427,7 @@ export const updateUserCustomization = async (
     }
 
     if (!user) throw UserErrors.error("user-not-found");
-
-    const transformed = userTransformAvatarUrl(userTransformStreak(user));
+    const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
     return transformed;
 };
@@ -502,8 +494,7 @@ export const updateUserStatus = async (
     }
 
     if (!user) throw UserErrors.error("user-not-found");
-
-    const transformed = userTransformAvatarUrl(userTransformStreak(user));
+    const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
     return transformed;
 };
@@ -529,8 +520,7 @@ export const updateUserRole = async (
     }
 
     if (!user) throw UserErrors.error("user-not-found");
-
-    const transformed = userTransformAvatarUrl(userTransformStreak(user));
+    const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
     return transformed;
 };
