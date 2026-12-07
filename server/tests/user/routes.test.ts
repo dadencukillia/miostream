@@ -202,6 +202,43 @@ describe("user routes", () => {
         });
     });
 
+    test("credit daily streak", async () => {
+        const { fastify } = await beforeValues;
+
+        const unauthenticated = await fastify.inject({
+            path: "/api/user/streak",
+            method: "POST",
+        });
+        expect(unauthenticated.statusCode).toBe(403);
+        expect(unauthenticated.json()).toMatchObject({ ok: false });
+
+        const first = await fastify.inject({
+            path: "/api/user/streak",
+            method: "POST",
+            headers: { authorization: userAuth },
+        });
+        expect(first.statusCode).toBe(200);
+        expect(first.json()).toMatchObject({
+            ok: true,
+            userId,
+            streak: 1,
+            maxStreak: 1,
+        });
+
+        const second = await fastify.inject({
+            path: "/api/user/streak",
+            method: "POST",
+            headers: { authorization: userAuth },
+        });
+        expect(second.statusCode).toBe(200);
+        expect(second.json()).toMatchObject({
+            ok: true,
+            userId,
+            streak: 1,
+            maxStreak: 1,
+        });
+    });
+
     test("update user status and role (admin only)", async () => {
         const { fastify, admin } = await beforeValues;
 

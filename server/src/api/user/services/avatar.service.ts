@@ -2,6 +2,7 @@ import sharp from "sharp";
 import type { Pool } from "pg";
 import type { FastifyBaseLogger } from "fastify";
 import type { S3Client } from "@aws-sdk/client-s3";
+import type { RedisClientPoolType } from "redis";
 import { AvatarErrors, UserErrors } from "../user.errors";
 import {
     removeAvatarById,
@@ -17,6 +18,8 @@ import {
     userTransformOldAvatar,
     userTransformStreak,
 } from "../user.model";
+import { cacheDel } from "@utils/cache";
+import { userByIdCacheKey } from "./user.service";
 
 const AVATAR_WIDTH = 256;
 const AVATAR_HEIGHT = 256;
@@ -27,7 +30,8 @@ export async function updateUserAvatarImage(
     db: Pool,
     logger: FastifyBaseLogger,
     userId: string,
-    imageContent: Buffer
+    imageContent: Buffer,
+    redis?: RedisClientPoolType
 ): Promise<dto.UserType> {
     const newAvatarId = crypto.randomUUID();
 
@@ -74,6 +78,8 @@ export async function updateUserAvatarImage(
         throw UserErrors.error("user-not-found");
     }
 
+    await cacheDel(redis, userByIdCacheKey(userId));
+
     // Remove old avatar file
 
     if (dbResponse.oldAvatarId) {
@@ -92,7 +98,8 @@ export async function resetUserAvatar(
     s3: S3Client,
     db: Pool,
     logger: FastifyBaseLogger,
-    userId: string
+    userId: string,
+    redis?: RedisClientPoolType
 ): Promise<dto.UserType> {
     // Update avatar id in database, return old
 
@@ -115,6 +122,8 @@ export async function resetUserAvatar(
     if (dbResponse.oldAvatarId == null) {
         throw AvatarErrors.error("already-no-avatar");
     }
+
+    await cacheDel(redis, userByIdCacheKey(userId));
 
     // Remove old avatar image file in S3
 

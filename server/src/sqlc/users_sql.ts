@@ -847,6 +847,10 @@ SET
     "last_watch_date"   = $3,
     "updated_at"        = now()
 WHERE "user_id" = $4::uuid
+    AND "max_streak" = $5
+    AND "streak_start_date" IS NOT DISTINCT FROM $6::date
+    AND "last_watch_date" IS NOT DISTINCT FROM $7::date
+    AND "timezone" = $8
 RETURNING 
     "user_id",
     "nickname",
@@ -870,6 +874,10 @@ export interface UpdateUserStreakArgs {
     streakStartDate: Date | null;
     lastWatchDate: Date | null;
     userId: string;
+    expectedMaxStreak: number;
+    expectedStreakStartDate: Date | null;
+    expectedLastWatchDate: Date | null;
+    expectedTimezone: string;
 }
 
 export interface UpdateUserStreakRow {
@@ -894,7 +902,7 @@ export interface UpdateUserStreakRow {
 export async function updateUserStreak(client: Client, args: UpdateUserStreakArgs): Promise<UpdateUserStreakRow | null> {
     const result = await client.query({
         text: updateUserStreakQuery,
-        values: [args.maxStreak, args.streakStartDate, args.lastWatchDate, args.userId],
+        values: [args.maxStreak, args.streakStartDate, args.lastWatchDate, args.userId, args.expectedMaxStreak, args.expectedStreakStartDate, args.expectedLastWatchDate, args.expectedTimezone],
         rowMode: "array"
     });
     if (result.rows.length !== 1) {

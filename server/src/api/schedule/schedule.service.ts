@@ -77,7 +77,7 @@ export const getUpcomingEpisodes = async (
 
     const result: dto.GetUpcomingEpisodesResponseType = {
         ok: true,
-        items: rows.map(toUpcomingEpisodeItem),
+        items: await Promise.all(rows.map((row) => toUpcomingEpisodeItem(row))),
     };
 
     if (cacheKey !== null) {

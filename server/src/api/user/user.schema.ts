@@ -375,6 +375,20 @@ export const UpdateUserProfileSchema = {
     },
 } as const;
 
+export const CreditUserStreakSchema = {
+    tags: [TAG_USER],
+    summary: "Credit daily watch streak",
+    description: "Records today's watch activity for the authenticated user and updates the current and maximum streak. Calling it again on the same day is idempotent.",
+    response: {
+        200: UserResponse,
+        400: ErrorResponse,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        500: ErrorResponse,
+    },
+} as const;
+
 export const UpdateUserAvatarSchema = {
     tags: [TAG_USER],
     summary: "Upload user avatar",
