@@ -133,7 +133,6 @@ const genresSchema = Type.Array(StringEnum(GENRES), {
 
 export const AnimeItemResponse = Type.Object(
 	{
-		ok: Type.Literal(true, { description: "Indicates a successful operation" }),
 		animeId: Type.String({ format: "uuid", description: "Unique anime identifier (UUID)" }),
 		slug: Type.String({ description: "URL-friendly unique anime slug" }),
 		titleUa: Type.String({ description: "Anime title in Ukrainian" }),
