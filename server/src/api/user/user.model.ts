@@ -90,6 +90,68 @@ export const userTransformAvatarUrl = generateTransformer({
     }),
 });
 
+// Stats Transformation
+
+export interface UserTransformStatsInput {
+    finishedAnimeCount: number;
+    watchingAnimeCount: number;
+    delayedAnimeCount: number;
+    droppedAnimeCount: number;
+    watchedEpisodesCount: number;
+    watchedMinutesEstimate: number;
+    ratedAnimeCount: number;
+    avgGrade: number | null;
+    commentsCount: number;
+    commentedAnimesCount: number;
+    favoriteGenre: string | null;
+}
+
+export interface UserTransformStatsOutput {
+    stats: {
+        finishedAnimeCount: number;
+        watchingAnimeCount: number;
+        delayedAnimeCount: number;
+        droppedAnimeCount: number;
+        watchedEpisodesCount: number;
+        watchedMinutesEstimate: number;
+        ratedAnimeCount: number;
+        avgGrade: number | null;
+        commentsCount: number;
+        commentedAnimesCount: number;
+        favoriteGenre: string | null;
+    };
+}
+
+export const userTransformStats = generateTransformer({
+    delete: [
+        "finishedAnimeCount",
+        "watchingAnimeCount",
+        "delayedAnimeCount",
+        "droppedAnimeCount",
+        "watchedEpisodesCount",
+        "watchedMinutesEstimate",
+        "ratedAnimeCount",
+        "avgGrade",
+        "commentsCount",
+        "commentedAnimesCount",
+        "favoriteGenre",
+    ],
+    map: (user: Plain<UserTransformStatsInput>): Plain<UserTransformStatsOutput> => ({
+        stats: {
+            finishedAnimeCount: user.finishedAnimeCount,
+            watchingAnimeCount: user.watchingAnimeCount,
+            delayedAnimeCount: user.delayedAnimeCount,
+            droppedAnimeCount: user.droppedAnimeCount,
+            watchedEpisodesCount: user.watchedEpisodesCount,
+            watchedMinutesEstimate: user.watchedMinutesEstimate,
+            ratedAnimeCount: user.ratedAnimeCount,
+            avgGrade: user.avgGrade,
+            commentsCount: user.commentsCount,
+            commentedAnimesCount: user.commentedAnimesCount,
+            favoriteGenre: user.favoriteGenre,
+        },
+    }),
+});
 // Customization URL Transformation
 
 export const toPersonalizationUrl = (

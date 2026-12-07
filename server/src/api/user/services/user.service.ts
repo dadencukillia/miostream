@@ -9,7 +9,11 @@ import { generateNickname } from "@utils/nickname";
 import { cacheDel, cacheGetJson, cacheSetJson } from "@utils/cache";
 import { MS_PER_DAY, parseCalendarDateToUtcMs } from "@utils/time";
 import { getTodayUtcMsInTimezone } from "@utils/timezones";
-import { toUserModel, userTransformPublic } from "../user.model";
+import { userStatsByIdCacheKey } from "./userStats.service";
+import {
+    toUserModel,
+    userTransformPublic,
+} from "../user.model";
 
 const DB_INVALID_INPUT_CODES: readonly string[] = ["23514", "22P02", "22003", "22001"];
 const DB_INVALID_ENUM_CODES: readonly string[] = ["23514", "22P02"];
@@ -19,7 +23,7 @@ const USER_CACHE_TTL_SECONDS = 300;
 export const userByIdCacheKey = (userId: string): string =>
     `cache:user:id:${userId.trim().toLowerCase()}`;
 
-export const userByNicknameCacheKey = (nickname: string): string =>
+const userByNicknameCacheKey = (nickname: string): string =>
     `cache:user:nick:${nickname.trim().toLowerCase()}`;
 
 const userLinksCacheKey = (userId: string): string =>
@@ -191,7 +195,7 @@ export const getUserByNickname = async (
 
     let user;
     try {
-        user = await usersSqlc.getUserByNickname(client, { nickname });
+        user = await usersSqlc.getUserByNickname(client, { nickname: normalizedNick });
     } catch (e: any) {
         throw UserErrors.error("user-db-error").withDetails(e);
     }
@@ -218,31 +222,6 @@ export const getPublicUserByNickname = async (
 ): Promise<dto.PublicUserType> => {
     const user = await getUserByNickname(client, nickname, redis);
     return userTransformPublic(user);
-};
-
-// TODO(auth): move getUserByEmail/getUserByGoogleId to an auth module; keep email/googleId out of client-facing errors.
-export const getUserByEmail = async (client: Pool, email: string) => {
-    let user;
-    try {
-        user = await usersSqlc.getUserByEmail(client, { email });
-    } catch (e) {
-        throw UserErrors.error("user-db-error").withDetails(e);
-    }
-
-    if (!user) throw UserErrors.error("user-not-found");
-    return user;
-};
-
-export const getUserByGoogleId = async (client: Pool, googleId: string) => {
-    let user;
-    try {
-        user = await usersSqlc.getUserByGoogleId(client, { googleId });
-    } catch (e) {
-        throw UserErrors.error("user-db-error").withDetails(e);
-    }
-
-    if (!user) throw UserErrors.error("user-not-found");
-    return user;
 };
 
 export const getUserForLogin = async (
@@ -286,7 +265,11 @@ export const deleteUserById = async (
 
     if (!deleted) throw UserErrors.error("user-not-found");
 
-    const keysToInvalidate = [userByIdCacheKey(userId), userLinksCacheKey(userId)];
+    const keysToInvalidate = [
+        userByIdCacheKey(userId),
+        userLinksCacheKey(userId),
+        userStatsByIdCacheKey(userId),
+    ];
     if (cachedUser?.nickname) {
         keysToInvalidate.push(userByNicknameCacheKey(cachedUser.nickname));
     }
@@ -334,10 +317,15 @@ export const updateUserProfile = async (
         await cacheDel(redis, userByNicknameCacheKey(previousCached.nickname));
     }
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 
-export const creditUserStreak = async (client: Pool, userId: string): Promise<dto.UserType> => {
+export const creditUserStreak = async (
+    client: Pool,
+    userId: string,
+    redis?: RedisClientPoolType
+): Promise<dto.UserType> => {
     // The streak update is conditional on the values read, so retry if another
     // request changed the row between the read and write.
     for (let attempt = 0; attempt < STREAK_CREDIT_MAX_ATTEMPTS; attempt++) {
@@ -395,7 +383,11 @@ export const creditUserStreak = async (client: Pool, userId: string): Promise<dt
             throw UserErrors.error("user-db-error").withDetails(e);
         }
 
-        if (updated) return toUserModel(updated);
+        if (updated) {
+            const transformed = toUserModel(updated);
+            await cacheDel(redis, userByIdCacheKey(userId), userStatsByIdCacheKey(userId));
+            return transformed;
+        }
     }
 
     throw UserErrors.error("user-db-error").withMessage("streak update conflict");
@@ -429,14 +421,14 @@ export const updateUserCustomization = async (
     if (!user) throw UserErrors.error("user-not-found");
     const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 
 export const updateUserPassword = async (
     client: Pool,
     userId: string,
-    data: dto.UpdateUserPasswordRequestPayloadType,
-    redis?: RedisClientPoolType
+    data: { oldPassword: string; newPassword: string }
 ) => {
     let user;
     try {
@@ -470,8 +462,6 @@ export const updateUserPassword = async (
     }
 
     if (!updated) throw UserErrors.error("user-not-found");
-
-    await cacheDel(redis, userByIdCacheKey(userId));
 };
 
 export const updateUserStatus = async (
@@ -496,6 +486,7 @@ export const updateUserStatus = async (
     if (!user) throw UserErrors.error("user-not-found");
     const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 
@@ -522,6 +513,7 @@ export const updateUserRole = async (
     if (!user) throw UserErrors.error("user-not-found");
     const transformed = toUserModel(user);
     await cacheUserProfile(redis, transformed);
+    await cacheDel(redis, userStatsByIdCacheKey(userId));
     return transformed;
 };
 

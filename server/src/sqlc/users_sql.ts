@@ -1292,6 +1292,338 @@ export async function updateUserAvatarReturningOld(client: Client, args: UpdateU
     };
 }
 
+export const getPublicUserProfileWithStatsByIdQuery = `-- name: GetPublicUserProfileWithStatsById :one
+WITH target_user AS (
+    SELECT
+        "user_id",
+        "nickname",
+        "full_name",
+        "bio",
+        "avatar_id",
+        "max_streak",
+        "timezone",
+        "streak_start_date",
+        "last_watch_date",
+        "profile_frame_slug",
+        "profile_background_slug",
+        "user_role",
+        "user_status",
+        "created_at",
+        "updated_at"
+    FROM public.users
+    WHERE "user_id" = $1::uuid
+    LIMIT 1
+),
+list_stats AS (
+    SELECT
+        lu.user_id,
+        count(*) FILTER (WHERE lu.list_unit_status = 'finished')::int AS finished_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'watching')::int AS watching_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'delayed')::int AS delayed_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'dropped')::int AS dropped_anime_count,
+        coalesce(sum(lu.watched_episodes), 0)::int AS watched_episodes_count,
+        coalesce(sum(lu.watched_episodes * a.avg_episode_duration), 0)::int AS watched_minutes_estimate,
+        count(lu.grade)::int AS rated_anime_count,
+        round(avg(lu.grade)::numeric, 2)::float8 AS avg_grade
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    LEFT JOIN public.animes a ON a.anime_id = lu.anime_id
+    GROUP BY lu.user_id
+),
+comment_stats AS (
+    SELECT
+        c.author_id AS user_id,
+        count(*)::int AS comments_count,
+        count(DISTINCT c.anime_id)::int AS commented_animes_count
+    FROM target_user tu
+    INNER JOIN public.comments c ON c.author_id = tu.user_id
+    GROUP BY c.author_id
+),
+genre_stats AS (
+    SELECT
+        lu.user_id,
+        g.genre_type::text AS favorite_genre,
+        row_number() OVER (
+            PARTITION BY lu.user_id
+            ORDER BY count(*) DESC, g.genre_type ASC
+        ) AS rn
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    INNER JOIN public.genres g ON g.anime_id = lu.anime_id
+    WHERE lu.list_unit_status IN ('finished', 'watching')
+    GROUP BY lu.user_id, g.genre_type
+)
+SELECT
+    tu."user_id",
+    tu."nickname",
+    tu."full_name",
+    tu."bio",
+    tu."avatar_id",
+    tu."max_streak",
+    tu."timezone",
+    tu."streak_start_date",
+    tu."last_watch_date",
+    tu."profile_frame_slug",
+    tu."profile_background_slug",
+    tu."user_role",
+    tu."user_status",
+    tu."created_at",
+    tu."updated_at",
+    coalesce(ls.finished_anime_count, 0)::int AS finished_anime_count,
+    coalesce(ls.watching_anime_count, 0)::int AS watching_anime_count,
+    coalesce(ls.delayed_anime_count, 0)::int AS delayed_anime_count,
+    coalesce(ls.dropped_anime_count, 0)::int AS dropped_anime_count,
+    coalesce(ls.watched_episodes_count, 0)::int AS watched_episodes_count,
+    coalesce(ls.watched_minutes_estimate, 0)::int AS watched_minutes_estimate,
+    coalesce(ls.rated_anime_count, 0)::int AS rated_anime_count,
+    ls.avg_grade,
+    coalesce(cs.comments_count, 0)::int AS comments_count,
+    coalesce(cs.commented_animes_count, 0)::int AS commented_animes_count,
+    gs.favorite_genre
+FROM target_user tu
+LEFT JOIN list_stats ls ON ls.user_id = tu.user_id
+LEFT JOIN comment_stats cs ON cs.user_id = tu.user_id
+LEFT JOIN genre_stats gs ON gs.user_id = tu.user_id AND gs.rn = 1`;
+
+export interface GetPublicUserProfileWithStatsByIdArgs {
+    userId: string;
+}
+
+export interface GetPublicUserProfileWithStatsByIdRow {
+    userId: string;
+    nickname: string;
+    fullName: string;
+    bio: string;
+    avatarId: string | null;
+    maxStreak: number;
+    timezone: string;
+    streakStartDate: Date | null;
+    lastWatchDate: Date | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
+    userRole: string;
+    userStatus: string;
+    createdAt: Date;
+    updatedAt: Date;
+    finishedAnimeCount: number;
+    watchingAnimeCount: number;
+    delayedAnimeCount: number;
+    droppedAnimeCount: number;
+    watchedEpisodesCount: number;
+    watchedMinutesEstimate: number;
+    ratedAnimeCount: number;
+    avgGrade: number | null;
+    commentsCount: number;
+    commentedAnimesCount: number;
+    favoriteGenre: string | null;
+}
+
+export async function getPublicUserProfileWithStatsById(client: Client, args: GetPublicUserProfileWithStatsByIdArgs): Promise<GetPublicUserProfileWithStatsByIdRow | null> {
+    const result = await client.query({
+        text: getPublicUserProfileWithStatsByIdQuery,
+        values: [args.userId],
+        rowMode: "array"
+    });
+    if (result.rows.length !== 1) {
+        return null;
+    }
+    const row = result.rows[0];
+    return {
+        userId: row[0],
+        nickname: row[1],
+        fullName: row[2],
+        bio: row[3],
+        avatarId: row[4],
+        maxStreak: row[5],
+        timezone: row[6],
+        streakStartDate: row[7],
+        lastWatchDate: row[8],
+        profileFrameSlug: row[9],
+        profileBackgroundSlug: row[10],
+        userRole: row[11],
+        userStatus: row[12],
+        createdAt: row[13],
+        updatedAt: row[14],
+        finishedAnimeCount: row[15],
+        watchingAnimeCount: row[16],
+        delayedAnimeCount: row[17],
+        droppedAnimeCount: row[18],
+        watchedEpisodesCount: row[19],
+        watchedMinutesEstimate: row[20],
+        ratedAnimeCount: row[21],
+        avgGrade: row[22],
+        commentsCount: row[23],
+        commentedAnimesCount: row[24],
+        favoriteGenre: row[25]
+    };
+}
+
+export const getPublicUserProfileWithStatsByNicknameQuery = `-- name: GetPublicUserProfileWithStatsByNickname :one
+WITH target_user AS (
+    SELECT
+        "user_id",
+        "nickname",
+        "full_name",
+        "bio",
+        "avatar_id",
+        "max_streak",
+        "timezone",
+        "streak_start_date",
+        "last_watch_date",
+        "profile_frame_slug",
+        "profile_background_slug",
+        "user_role",
+        "user_status",
+        "created_at",
+        "updated_at"
+    FROM public.users
+    WHERE lower("nickname") = lower($1::text)
+    LIMIT 1
+),
+list_stats AS (
+    SELECT
+        lu.user_id,
+        count(*) FILTER (WHERE lu.list_unit_status = 'finished')::int AS finished_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'watching')::int AS watching_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'delayed')::int AS delayed_anime_count,
+        count(*) FILTER (WHERE lu.list_unit_status = 'dropped')::int AS dropped_anime_count,
+        coalesce(sum(lu.watched_episodes), 0)::int AS watched_episodes_count,
+        coalesce(sum(lu.watched_episodes * a.avg_episode_duration), 0)::int AS watched_minutes_estimate,
+        count(lu.grade)::int AS rated_anime_count,
+        round(avg(lu.grade)::numeric, 2)::float8 AS avg_grade
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    LEFT JOIN public.animes a ON a.anime_id = lu.anime_id
+    GROUP BY lu.user_id
+),
+comment_stats AS (
+    SELECT
+        c.author_id AS user_id,
+        count(*)::int AS comments_count,
+        count(DISTINCT c.anime_id)::int AS commented_animes_count
+    FROM target_user tu
+    INNER JOIN public.comments c ON c.author_id = tu.user_id
+    GROUP BY c.author_id
+),
+genre_stats AS (
+    SELECT
+        lu.user_id,
+        g.genre_type::text AS favorite_genre,
+        row_number() OVER (
+            PARTITION BY lu.user_id
+            ORDER BY count(*) DESC, g.genre_type ASC
+        ) AS rn
+    FROM target_user tu
+    INNER JOIN public.anime_list_units lu ON lu.user_id = tu.user_id
+    INNER JOIN public.genres g ON g.anime_id = lu.anime_id
+    WHERE lu.list_unit_status IN ('finished', 'watching')
+    GROUP BY lu.user_id, g.genre_type
+)
+SELECT
+    tu."user_id",
+    tu."nickname",
+    tu."full_name",
+    tu."bio",
+    tu."avatar_id",
+    tu."max_streak",
+    tu."timezone",
+    tu."streak_start_date",
+    tu."last_watch_date",
+    tu."profile_frame_slug",
+    tu."profile_background_slug",
+    tu."user_role",
+    tu."user_status",
+    tu."created_at",
+    tu."updated_at",
+    coalesce(ls.finished_anime_count, 0)::int AS finished_anime_count,
+    coalesce(ls.watching_anime_count, 0)::int AS watching_anime_count,
+    coalesce(ls.delayed_anime_count, 0)::int AS delayed_anime_count,
+    coalesce(ls.dropped_anime_count, 0)::int AS dropped_anime_count,
+    coalesce(ls.watched_episodes_count, 0)::int AS watched_episodes_count,
+    coalesce(ls.watched_minutes_estimate, 0)::int AS watched_minutes_estimate,
+    coalesce(ls.rated_anime_count, 0)::int AS rated_anime_count,
+    ls.avg_grade,
+    coalesce(cs.comments_count, 0)::int AS comments_count,
+    coalesce(cs.commented_animes_count, 0)::int AS commented_animes_count,
+    gs.favorite_genre
+FROM target_user tu
+LEFT JOIN list_stats ls ON ls.user_id = tu.user_id
+LEFT JOIN comment_stats cs ON cs.user_id = tu.user_id
+LEFT JOIN genre_stats gs ON gs.user_id = tu.user_id AND gs.rn = 1`;
+
+export interface GetPublicUserProfileWithStatsByNicknameArgs {
+    nickname: string;
+}
+
+export interface GetPublicUserProfileWithStatsByNicknameRow {
+    userId: string;
+    nickname: string;
+    fullName: string;
+    bio: string;
+    avatarId: string | null;
+    maxStreak: number;
+    timezone: string;
+    streakStartDate: Date | null;
+    lastWatchDate: Date | null;
+    profileFrameSlug: string | null;
+    profileBackgroundSlug: string | null;
+    userRole: string;
+    userStatus: string;
+    createdAt: Date;
+    updatedAt: Date;
+    finishedAnimeCount: number;
+    watchingAnimeCount: number;
+    delayedAnimeCount: number;
+    droppedAnimeCount: number;
+    watchedEpisodesCount: number;
+    watchedMinutesEstimate: number;
+    ratedAnimeCount: number;
+    avgGrade: number | null;
+    commentsCount: number;
+    commentedAnimesCount: number;
+    favoriteGenre: string | null;
+}
+
+export async function getPublicUserProfileWithStatsByNickname(client: Client, args: GetPublicUserProfileWithStatsByNicknameArgs): Promise<GetPublicUserProfileWithStatsByNicknameRow | null> {
+    const result = await client.query({
+        text: getPublicUserProfileWithStatsByNicknameQuery,
+        values: [args.nickname],
+        rowMode: "array"
+    });
+    if (result.rows.length !== 1) {
+        return null;
+    }
+    const row = result.rows[0];
+    return {
+        userId: row[0],
+        nickname: row[1],
+        fullName: row[2],
+        bio: row[3],
+        avatarId: row[4],
+        maxStreak: row[5],
+        timezone: row[6],
+        streakStartDate: row[7],
+        lastWatchDate: row[8],
+        profileFrameSlug: row[9],
+        profileBackgroundSlug: row[10],
+        userRole: row[11],
+        userStatus: row[12],
+        createdAt: row[13],
+        updatedAt: row[14],
+        finishedAnimeCount: row[15],
+        watchingAnimeCount: row[16],
+        delayedAnimeCount: row[17],
+        droppedAnimeCount: row[18],
+        watchedEpisodesCount: row[19],
+        watchedMinutesEstimate: row[20],
+        ratedAnimeCount: row[21],
+        avgGrade: row[22],
+        commentsCount: row[23],
+        commentedAnimesCount: row[24],
+        favoriteGenre: row[25]
+    };
+}
+
 export const clearUsersProfileFrameBySlugQuery = `-- name: ClearUsersProfileFrameBySlug :exec
 UPDATE public.users
 SET

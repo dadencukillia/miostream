@@ -124,6 +124,34 @@ export const UserLinkListResponse = Type.Object({
     description: "List of external profile or social links"
 });
 
+export const UserStats = Type.Object({
+    finishedAnimeCount: Type.Integer({ minimum: 0 }),
+    watchingAnimeCount: Type.Integer({ minimum: 0 }),
+    delayedAnimeCount: Type.Integer({ minimum: 0 }),
+    droppedAnimeCount: Type.Integer({ minimum: 0 }),
+    watchedEpisodesCount: Type.Integer({ minimum: 0 }),
+    watchedMinutesEstimate: Type.Integer({ minimum: 0 }),
+    ratedAnimeCount: Type.Integer({ minimum: 0 }),
+    avgGrade: Nullable(Type.Number({ minimum: -5, maximum: 5 })),
+    commentsCount: Type.Integer({ minimum: 0 }),
+    commentedAnimesCount: Type.Integer({ minimum: 0 }),
+    favoriteGenre: Nullable(Type.String({
+        description: "Most frequent genre among finished and watching titles",
+        examples: ["drama"],
+    })),
+}, {
+    additionalProperties: false,
+    description: "Aggregated public user activity statistics",
+});
+
+export const PublicUserWithStatsResponse = Type.Object({
+    ...PublicUserResponse.properties,
+    stats: UserStats,
+}, {
+    additionalProperties: false,
+    description: "Public user profile with aggregated watch and comment statistics",
+});
+
 // Request Params
 export const UserIdentifierRequestParams = Type.Object({
     identifier: Type.String({
@@ -250,24 +278,6 @@ export const UpdateUserCustomizationRequestPayload = Type.Object({
     description: "Payload for profile cosmetic customization. Pass null to remove, omit to leave unchanged. At least one property must be specified"
 });
 
-export const UpdateUserPasswordRequestPayload = Type.Object({
-    oldPassword: Type.String({
-        minLength: 8,
-        maxLength: 72,
-        description: "Current account password",
-        examples: ["OldP@ssw0rd123"]
-    }),
-    newPassword: Type.String({
-        minLength: 8,
-        maxLength: 72,
-        description: "New account password (8 to 72 characters; must differ from oldPassword)",
-        examples: ["NewStrongerP@ssw0rd!"]
-    })
-}, {
-    additionalProperties: false,
-    description: "Payload for changing the account password"
-});
-
 export const UpdateUserStatusRequestPayload = Type.Object({
     userStatus: StringEnum(USER_STATUS, {
         description: "New account standing status (active, banned, or deactivated)",
@@ -352,6 +362,19 @@ export const GetMeUserSchema = {
         200: UserResponse,
         401: ErrorResponse,
         403: ErrorResponse,
+        404: ErrorResponse,
+        500: ErrorResponse,
+    },
+} as const;
+
+export const GetUserStatsSchema = {
+    tags: [TAG_USER],
+    summary: "Get public user profile with statistics",
+    description: "Retrieves public profile details together with watch-list and comment analytics by UUID or nickname.",
+    params: UserIdentifierRequestParams,
+    response: {
+        200: PublicUserWithStatsResponse,
+        400: ErrorResponse,
         404: ErrorResponse,
         500: ErrorResponse,
     },

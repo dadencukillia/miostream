@@ -16,6 +16,7 @@ import type * as dto from "../user.dto";
 import { toUserModel, userTransformOldAvatar } from "../user.model";
 import { cacheDel } from "@utils/cache";
 import { userByIdCacheKey } from "./user.service";
+import { userStatsByIdCacheKey } from "./userStats.service";
 
 const AVATAR_WIDTH = 256;
 const AVATAR_HEIGHT = 256;
@@ -74,7 +75,7 @@ export async function updateUserAvatarImage(
         throw UserErrors.error("user-not-found");
     }
 
-    await cacheDel(redis, userByIdCacheKey(userId));
+    await cacheDel(redis, userByIdCacheKey(userId), userStatsByIdCacheKey(userId));
 
     // Remove old avatar file
 
@@ -119,7 +120,7 @@ export async function resetUserAvatar(
         throw AvatarErrors.error("already-no-avatar");
     }
 
-    await cacheDel(redis, userByIdCacheKey(userId));
+    await cacheDel(redis, userByIdCacheKey(userId), userStatsByIdCacheKey(userId));
 
     // Remove old avatar image file in S3
 

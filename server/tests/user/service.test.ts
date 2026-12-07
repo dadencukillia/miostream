@@ -39,16 +39,13 @@ describe("user service", () => {
 		});
 	});
 
-	test("get user by id and email", async () => {
+	test("get user by id", async () => {
 		const byId = await service.getUserById(db, userId);
 		expect(byId).toMatchObject({
 			userId,
 			nickname: "tester_service",
 			email: "service_test@miostream.dev",
 		});
-
-		const byEmail = await service.getUserByEmail(db, "SERVICE_TEST@MIOSTREAM.DEV");
-		expect(byEmail.userId).toBe(userId);
 	});
 
 	test("update profile and customization", async () => {

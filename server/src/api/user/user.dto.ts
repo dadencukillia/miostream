@@ -17,6 +17,9 @@ export type PublicUserType = TransformedType<UserType, typeof userTransformPubli
 export type UserLinkItemType = Static<typeof userSchema.UserLinkItem>;
 export type UserLinkResponseType = Static<typeof userSchema.UserLinkResponse>;
 export type UserLinkListResponseType = Static<typeof userSchema.UserLinkListResponse>;
+export type UserStatsType = Static<typeof userSchema.UserStats>;
+export type PublicUserWithStatsType = Omit<PublicUserWithStatsResponseType, "ok">;
+export type PublicUserWithStatsResponseType = Static<typeof userSchema.PublicUserWithStatsResponse>;
 
 // Request Params
 export type UserIdentifierRequestParamsType = Static<typeof userSchema.UserIdentifierRequestParams>;
@@ -27,7 +30,6 @@ export type UserLinkIdRequestParamsType = Static<typeof userSchema.UserLinkIdReq
 export type CreateUserRequestPayloadType = Static<typeof userSchema.CreateUserRequestPayload>;
 export type UpdateUserProfileRequestPayloadType = Static<typeof userSchema.UpdateUserProfileRequestPayload>;
 export type UpdateUserCustomizationRequestPayloadType = Static<typeof userSchema.UpdateUserCustomizationRequestPayload>;
-export type UpdateUserPasswordRequestPayloadType = Static<typeof userSchema.UpdateUserPasswordRequestPayload>;
 export type UpdateUserStatusRequestPayloadType = Static<typeof userSchema.UpdateUserStatusRequestPayload>;
 export type UpdateUserRoleRequestPayloadType = Static<typeof userSchema.UpdateUserRoleRequestPayload>;
 export type UpdateUserAvatarRequestPayloadType = Static<typeof userSchema.UpdateUserAvatarRequestPayload>;
@@ -51,6 +53,7 @@ export type CreateUserLinkReturnType = UserLinkResponseType | ErrorResponseType;
 export type ListUserLinksReturnType = UserLinkListResponseType | ErrorResponseType;
 export type UpdateUserLinkReturnType = UserLinkResponseType | ErrorResponseType;
 export type DeleteUserLinkReturnType = null | ErrorResponseType;
+export type GetUserStatsReturnType = PublicUserWithStatsResponseType | ErrorResponseType;
 
 export interface GetOrCreateGoogleUserType {
     googleId: string;

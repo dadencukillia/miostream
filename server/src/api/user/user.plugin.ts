@@ -15,6 +15,7 @@ const modulePlugin: FastifyPluginAsync = async (fastify: FastifyInstance, _opts:
     // Public routes
     fastify.post("/", { schema: schemas.CreateUserSchema }, controllers.createUser);
     fastify.get("/:identifier", { schema: schemas.GetUserSchema }, controllers.getUser);
+    fastify.get("/:identifier/stats", { schema: schemas.GetUserStatsSchema }, controllers.getUserStats);
     fastify.get("/:userId/links", { schema: schemas.ListUserLinksByUserIdSchema }, controllers.listUserLinksByUserId);
 
     // Authenticated user routes

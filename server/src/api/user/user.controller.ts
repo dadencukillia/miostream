@@ -3,6 +3,7 @@ import { UserErrors } from "./user.errors";
 import type * as dto from "./user.dto";
 import * as services from "./services/user.service";
 import * as avatarServices from "./services/avatar.service";
+import * as userStatsServices from "./services/userStats.service";
 import { isSafeHttpUrl } from "@utils/urls";
 import { isValidTimezone } from "@utils/timezones";
 import { isUuid, normalizeUuid } from "@utils/uuid";
@@ -40,6 +41,30 @@ export const getUser = async (
         : await services.getPublicUserByNickname(request.server.pg, identifier, request.server.redis);
 
     return reply.status(200).send(transformOk(user));
+};
+
+export const getUserStats = async (
+    request: FastifyRequest<{ Params: dto.UserIdentifierRequestParamsType }>,
+    reply: FastifyReply<{
+        Params: dto.UserIdentifierRequestParamsType;
+        Reply: dto.GetUserStatsReturnType;
+    }>
+) => {
+    const { identifier } = request.params;
+
+    const profile = isUuid(identifier)
+        ? await userStatsServices.getPublicUserStatsById(
+            request.server.pg,
+            normalizeUuid(identifier)!,
+            request.server.redis
+        )
+        : await userStatsServices.getPublicUserStatsByNickname(
+            request.server.pg,
+            identifier,
+            request.server.redis
+        );
+
+    return reply.status(200).send(transformOk(profile));
 };
 
 export const getMe = async (
@@ -120,7 +145,11 @@ export const creditUserStreak = async (
     request: FastifyRequest<{}>,
     reply: FastifyReply<{ Reply: dto.CreditUserStreakReturnType }>
 ) => {
-    const user = await services.creditUserStreak(request.server.pg, request.auth!.userId);
+    const user = await services.creditUserStreak(
+        request.server.pg,
+        request.auth!.userId,
+        request.server.redis
+    );
     return reply.status(200).send(transformOk(user));
 };
 
@@ -184,7 +213,8 @@ export const updateUserCustomization = async (
         const user = await services.updateUserCustomization(
             request.server.pg,
             request.auth!.userId,
-            request.body
+            request.body,
+            request.server.redis
         );
         return reply.status(200).send(transformOk(user));
     } finally {
