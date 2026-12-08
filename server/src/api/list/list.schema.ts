@@ -1,7 +1,7 @@
 import Type from "typebox";
 import { ErrorResponse } from "@lib/errorsCollection";
 
-export const TAG_LIST = "list";
+export const TAG_LIST = "List";
 
 export const OkResponse = Type.Object({
 	ok: Type.Literal(true),
