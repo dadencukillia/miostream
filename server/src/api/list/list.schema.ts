@@ -126,7 +126,7 @@ export const ListUnitsPageResponseWithOk = Type.Object({
 }, { additionalProperties: false });
 
 export const getListUnitsSchema = {
-	tags: ["list"],
+	tags: [TAG_LIST],
 	summary: "Get user anime list",
 	description: "Returns a paginated list of anime list units for the specified user.",
 	params: Type.Object({ userId: Type.String({ format: "uuid" }) }, { additionalProperties: false }),
